@@ -34,6 +34,7 @@ struct vap_opts {
   char container[OPT_LEN];
   char gw_mac[OPT_LEN];
   char ip6_gw[OPT_LEN];
+  char standalone[OPT_LEN];
   /* What follows the options, NULL terminated: block and unblock take a MAC. */
   char **args;
 };

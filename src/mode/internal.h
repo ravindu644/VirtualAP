@@ -75,12 +75,12 @@ bool dns_any(const char *dns);
 
 /* ap.c: What both modes share: ap0 itself and the daemons on it. */
 
-/* Create ap0 on the physical Wi-Fi interface, after removing a stale one of
- * ours, or borrow the idle one Android made. 0, or -1 after logging why. */
-int ap_iface_create(const char *phy_iface);
-/* The ap0 this engine made is deleted, nl80211's delete, the link delete
- * when the driver will not; a borrowed one is given back, down and with no
- * address; one with no record of ours is not touched. */
+/* Create ap0 after removing a stale one: on the physical Wi-Fi interface, or,
+ * in standalone mode (-S 1), on the Wi-Fi chip's wiphy itself, so wlan0 may be
+ * down or gone. An idle interface Android already made may be borrowed. 0, or
+ * -1 after logging why. */
+int ap_iface_create(const struct vap_opts *o);
+/* nl80211's delete, the link delete when the driver will not. */
 void ap_iface_del(void);
 /* Band, channel and width for -b/-c/-W, the station and the chip, the 5 GHz
  * NO-IR fix included. */
