@@ -38,10 +38,9 @@ commit it as `VirtualAP: bump vX.Y.Z`, then push `main` and the tag `vX.Y.Z`.
 
 The four rules are in AGENTS.md, Style. On top of them:
 
-- Backend: coreutils are `$ECHO`, `$GREP`, `$SED` and friends, never bare, and never quoted.
-  Output is `log`, `warn`, `error`. Subcommands are `cmd_*`, Droidspaces helpers `ds_*`,
-  radio probes `phy_*`, policy `pick_*` and `resolve_*`. Teardown mirrors setup step for step
-  and every step tolerates absence. Each daemon logs to its own file under `logs/`.
+- Engine: output is `vap_log`, `vap_warn`, `vap_error`. Commands are `cmd_*`, Droidspaces
+  helpers `ds_*`. Teardown mirrors setup step for step and every step tolerates absence. Each
+  daemon logs to its own file under `logs/`.
 - App: state lives in a ViewModel, not in a stateful composable and not in a `util`
   singleton. Lists render with `LazyColumn` and stable keys. Colours come from
   `MaterialTheme.colorScheme`, type from `MaterialTheme.typography`, timings from
