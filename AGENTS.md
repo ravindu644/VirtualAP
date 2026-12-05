@@ -73,10 +73,20 @@ smaller diff in the right place is the goal, not a smaller diff anywhere.
 
 In the documents, every fact is stated once, on the page where a reader looks for it, and
 the other pages link to it. The split is fixed: README.md says what, for whom and the steps;
-How-It-Works.md holds every technical fact; this file holds the rules for agents;
-CONTRIBUTING.md says how a human gets a change merged and holds the inventory; DESIGN.md
-holds the UI values. DESIGN.md's tables stay, they are role maps and sizes that do not work
-as prose; elsewhere a list or a paragraph.
+under `Documentation/`, the user pages, in reading order, are Installation.md (getting it
+installed and removed), Usage-Android-App.md (every screen, one `##` each, labels exactly as
+`strings.xml` has them), Recipes.md (one goal each, bold numbered steps), Command-Line.md
+(every `virtualap` command and option, from `vap_keys` and `print_usage`) and
+Troubleshooting.md (symptom, cause, fix), chained by a `Previous: | Next:` footer;
+How-It-Works.md holds every technical fact and sits outside that chain; this file holds the
+rules for agents; CONTRIBUTING.md says how a human gets a change merged and holds the
+inventory; DESIGN.md holds the UI values. User pages are for someone who just installed the
+app: mechanism goes in How-It-Works.md and gets a link. DESIGN.md's tables stay, they are role
+maps and sizes that do not work as prose; elsewhere a list or a paragraph. A docs change is
+done when every relative link and anchor resolves, `grep -c '—'` finds none, every label and
+option named matches the source, and a label or option renamed in code is renamed on its page
+in the same commit. Screenshots live in `Documentation/resources/` with private values
+blacked out.
 
 ## UI changes
 
