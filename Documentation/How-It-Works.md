@@ -172,6 +172,15 @@ the `iptables` binary.
 
 ## The radio
 
+VirtualAP makes `ap0` itself and deletes it at the stop. On MediaTek phones outside
+Samsung's builds Android's own hotspot interface has that name. On some it is there
+whenever Wi-Fi is on, and the driver refuses to make another once it is deleted. So an
+`ap0` that already exists as an idle AP interface is borrowed: used as it is, and at the
+stop taken off the bridge, cleared of its addresses and brought down, not deleted. One that
+is up, which is Android's own hotspot running, or that is not an AP, makes the start refuse
+without touching it. `run/ap0.owner` records which it was, made or borrowed, with the boot
+it was written in, and neither a start nor a stop touches an `ap0` it has no record for.
+
 Most phone chips can only beacon on the channel the station is connected to, so the
 backend follows the station's channel when it fits the band. The station's channel comes
 from the frequency of the BSS it is associated with in the scan results, which is what
@@ -265,9 +274,10 @@ Everything is under `/data/local/virtualap`:
 - `run.state`: what the running AP needs torn down, the gateway, the upstream, the IPv6
   mode and interface and the sysctl values to restore. `status` keys "running" off it and
   the `hostapd` pid file; `stop` removes it before it exits.
-- `run/`: the pid files (`hostapd`, `dnsmasq`, the monitor), the generated `hostapd.conf`
-  and `dnsmasq.conf`, the leases, the IPv6 client list, `hostapd`'s control socket and the
-  lock that keeps two starts or stops from running at once.
+- `run/`: the pid files (`hostapd`, `dnsmasq`, the monitor), `ap0.owner`, which says whether
+  `ap0` was made or borrowed, the generated `hostapd.conf` and `dnsmasq.conf`, the leases,
+  the IPv6 client list, `hostapd`'s control socket and the lock that keeps two starts or
+  stops from running at once.
 - `logs/`: `ap.log`, a timestamped copy of every line the app showed and of what the
   monitor did, truncated on each start, plus `hostapd.log` and `dnsmasq.log`, because both
   daemons would otherwise take their failure reason with them, and `boot-module.log`, what the
