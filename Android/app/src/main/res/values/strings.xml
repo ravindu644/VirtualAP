@@ -127,6 +127,10 @@
     <string name="gateway_ip_desc">Leave blank to use the default (192.168.42.1)</string>
     <string name="gateway_ip_placeholder" translatable="false">192.168.42.1</string>
     <string name="gateway_ip_error">Enter a valid IPv4 address (e.g. 192.168.42.1)</string>
+    <string name="gateway_ip6_label">IPv6 gateway</string>
+    <string name="gateway_ip6_desc">The container\'s address on the hotspot. Devices get addresses in its /64. Leave blank to let the container pick</string>
+    <string name="gateway_ip6_placeholder" translatable="false">fd12:3456:789a:42::1</string>
+    <string name="gateway_ip6_error">Enter a global or private IPv6 address (e.g. fd12:3456:789a:42::1)</string>
     <string name="dns_servers_label">DNS Servers</string>
     <string name="dns_servers_desc">Upstream DNS servers (comma-separated). Blank means 1.1.1.1 and 8.8.8.8.</string>
     <string name="dns_servers_placeholder">e.g. 1.1.1.1, 8.8.8.8</string>

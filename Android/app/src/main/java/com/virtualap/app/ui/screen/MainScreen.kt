@@ -534,6 +534,43 @@ private fun AdvancedCard(vm: APViewModel) {
             colors = DsTextFieldDefaults.colors()
         )
 
+        // The IPv6 side of the gateway above, managed mode only: in routed mode the
+        // engine numbers ap0's IPv6 itself. Blank leaves it to the container.
+        if (vm.config.containerMode) {
+            var gateway6Text by remember(vm.config.ip6Gateway) { mutableStateOf(vm.config.ip6Gateway) }
+            val gateway6Error = gateway6Text.isNotBlank() && !APConfig.isValidIp6Gateway(gateway6Text)
+            OutlinedTextField(
+                value = gateway6Text,
+                onValueChange = { v ->
+                    gateway6Text = v
+                    when {
+                        v.isBlank() -> vm.config = vm.config.copy(ip6Gateway = "")
+                        APConfig.isValidIp6Gateway(v) -> vm.config = vm.config.copy(ip6Gateway = v.trim())
+                    }
+                },
+                label = { Text(stringResource(R.string.gateway_ip6_label)) },
+                placeholder = { Text(stringResource(R.string.gateway_ip6_placeholder)) },
+                supportingText = {
+                    if (gateway6Error)
+                        Text(stringResource(R.string.gateway_ip6_error), color = MaterialTheme.colorScheme.error)
+                    else
+                        Text(stringResource(R.string.gateway_ip6_desc))
+                },
+                isError = gateway6Error,
+                leadingIcon = { Icon(Icons.Default.Router, contentDescription = null) },
+                trailingIcon = {
+                    if (gateway6Error)
+                        Icon(Icons.Default.Error, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                },
+                singleLine = true,
+                enabled = editable,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+                shape = fieldShape,
+                colors = DsTextFieldDefaults.colors()
+            )
+        }
+
         // DNS is VirtualAP's own L3, irrelevant when a container owns the LAN
         // (it runs its own resolver), so hide it in managed mode.
         if (!vm.config.containerMode) {
@@ -668,7 +705,7 @@ private fun AdvancedCard(vm: APViewModel) {
             icon = Icons.Default.SwapVert
         )
 
-        // Routed mode only: in managed mode the container owns the LAN, IPv6 included.
+        // Routed mode only: in managed mode the container serves IPv6 itself, on the gateway above.
         if (!vm.config.containerMode) {
             ToggleCard(
                 title = stringResource(R.string.ipv6_label),

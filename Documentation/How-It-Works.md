@@ -139,10 +139,20 @@ namespace, already named `vaplan0` and with its MAC, in one request. A link crea
 host and renamed after the move shows up under its old name first on kernels before 5.x,
 and OpenWrt's netifd does not look at it again. When the container is OpenWrt, VirtualAP
 provisions it with one `uci` script run through `droidspaces run`: a static `vaplan`
-interface on the configured gateway, an IPv6 /64 from the router's ULA pinned to the IPv4
-subnet's number so netifd cannot renumber it, a DHCP pool with router advertisements, and a
-reload of the iptables firewall, or a MASQUERADE rule when the image has no firewall
+interface on the configured gateway, an IPv6 /64, a DHCP pool with router advertisements,
+and a reload of the iptables firewall, or a MASQUERADE rule when the image has no firewall
 package. Any other container receives `vaplan0` and configures it itself.
+
+The /64 is by default one from the router's own ULA, pinned to the IPv4 subnet's number so
+netifd cannot renumber it. `IP6_GW` sets it instead, the way `IP_GW` sets the IPv4 side:
+the gateway's address, in 2000::/3 or fc00::/7, bare or with `/64`, written on every start,
+and the clients get its /64. A bare /64 such as `2001:db8:0:5::/64` gets `::1`. An address
+the engine refuses, anything in Droidspaces' `fd64:7370::/48` included since the container's
+uplink uses it, is logged as a warning and the default applies. Clients rank a ULA below
+IPv4 (RFC 6724), so on a ULA they reach dual-stack sites over IPv4. An address outside
+fc00::/7 makes them prefer IPv6, and that needs the container to masquerade the LAN's IPv6
+out of its WAN, which the script does not set up. Without it clients try IPv6 first and
+fall back to IPv4.
 
 The veth pair runs at MTU 1508 while `ap0` and the clients stay at 1500. Samsung's Broadcom
 firmware hands up about a quarter of received frames with the 8-byte CCMP MIC still on the

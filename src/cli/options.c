@@ -65,6 +65,11 @@ const struct vap_key vap_keys[] = {
      "clients' gateway (empty = a new random one on every\n"
      "start [default]).",
      0},
+    {'G', "IP6_GW", F(ip6_gw), "", "<address>",
+     "Managed mode: the LAN gateway's IPv6 address, in\n"
+     "2000::/3 or fc00::/7; the clients get its /64 (empty =\n"
+     "a /64 from the container's own ULA [default]).",
+     0},
 };
 const size_t vap_nkeys = sizeof(vap_keys) / sizeof(vap_keys[0]);
 
@@ -159,7 +164,7 @@ void print_usage(const char *prog) {
          "\nstart options:\n",
          prog, prog, prog, prog, prog, prog, prog, prog);
   /* Start order, the one people read, not ap.conf's. */
-  static const char order[] = "spobcWgdwHAMKmT6a";
+  static const char order[] = "spobcWgdwHAMKmGT6a";
   for (const char *f = order; *f; f++) {
     const struct vap_key *k = by_flag(*f);
     if (!k)

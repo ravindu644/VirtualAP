@@ -1,5 +1,7 @@
 package com.virtualap.app.util
 
+import android.system.Os
+import android.system.OsConstants
 import kotlin.random.Random
 
 /** The hotspot configuration: what the UI edits, and ap.conf once it is valid. */
@@ -22,7 +24,8 @@ data class APConfig(
     val containerMode: Boolean = false,
     val containerName: String = "",
     val macMode: String = "random",  // random | persistent | static, managed mode only
-    val gatewayMac: String = ""      // the MAC persistent and static send
+    val gatewayMac: String = "",     // the MAC persistent and static send
+    val ip6Gateway: String = ""      // managed mode: the LAN's IPv6 gateway, blank = the container's own
 ) {
     /** Open needs no passphrase; WPA (WPA-PSK/SAE) passphrases are 8-63 bytes, as the engine counts. */
     fun passwordValid(): Boolean = security == "open" || password.toByteArray().size in 8..63
@@ -37,7 +40,8 @@ data class APConfig(
     fun isValid(): Boolean =
         ssid.isNotBlank() && ssidFits() && passwordValid() && (ssid + password).none { it == '\n' || it == '\r' } &&
             (gateway.isBlank() || isValidIpv4(gateway)) && isValidDnsList(dnsServers) &&
-            (!containerMode || (containerName.isNotBlank() && macValid()))
+            (!containerMode || (containerName.isNotBlank() && macValid() &&
+                (ip6Gateway.isBlank() || isValidIp6Gateway(ip6Gateway))))
 
     /**
      * ap.conf, KEY='value' per line. The engine and the boot module read it; MAC_MODE is the
@@ -61,7 +65,8 @@ data class APConfig(
         "WIFI_AWAKE" to wifiAwake.flag(),
         "CONTAINER" to if (containerMode) containerName else "",
         "GW_MAC" to if (macMode == "random") "" else gatewayMac,
-        "MAC_MODE" to macMode
+        "MAC_MODE" to macMode,
+        "IP6_GW" to ip6Gateway
     ).joinToString("") { (key, value) -> "$key=${Backend.quote(value)}\n" }
 
     companion object {
@@ -99,7 +104,8 @@ data class APConfig(
                 containerName = container,
                 // A file from before MAC_MODE: a kept MAC is what persistent means.
                 macMode = str("MAC_MODE", if (mac.isEmpty()) "random" else "persistent"),
-                gatewayMac = mac
+                gatewayMac = mac,
+                ip6Gateway = str("IP6_GW", "")
             )
         }
 
@@ -133,6 +139,21 @@ data class APConfig(
             val b = Random.nextBytes(6)
             b[0] = (b[0].toInt() and 0xfc or 0x02).toByte()
             return b.joinToString(":") { "%02x".format(it) }
+        }
+
+        private val dsPrefix = listOf(0xfd, 0x64, 0x73, 0x70, 0, 0).map { it.toByte() }
+
+        /**
+         * The LAN's IPv6 gateway as the engine takes it: in 2000::/3 or fc00::/7, bare or with
+         * /64, and not in Droidspaces' fd64:7370::/48, which the container's uplink uses.
+         * Os.inet_pton and not InetAddress, which asks DNS about what it cannot parse.
+         */
+        fun isValidIp6Gateway(gw: String): Boolean {
+            // An IPv4-mapped address comes back as four bytes.
+            val b = Os.inet_pton(OsConstants.AF_INET6, gw.trim().removeSuffix("/64"))?.address
+                ?.takeIf { it.size == 16 } ?: return false
+            val first = b[0].toInt() and 0xff
+            return (first and 0xe0 == 0x20 || first and 0xfe == 0xfc) && b.take(6) != dsPrefix
         }
 
         /** Widths the band can carry. 80 MHz only exists on 5 GHz. */

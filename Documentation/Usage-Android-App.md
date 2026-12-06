@@ -82,6 +82,8 @@ clients never connect or get no address. If that happens, go back to **WPA2-Pers
 
 - **Gateway IP**: the router's address on the hotspot. Blank means `192.168.42.1`. With a
   container it is the address the container's LAN gets.
+- **IPv6 gateway**: with a container only, the container's IPv6 address on the hotspot; devices
+  get addresses in its /64. Blank lets the container pick, from its own private prefix.
 - **DNS Servers**: the servers VirtualAP asks for clients, separated by commas. Blank means
   `1.1.1.1` and `8.8.8.8`. Hidden with a container, which runs its own.
 - **Gateway MAC**: with a container only, the hardware address clients see for their router, from

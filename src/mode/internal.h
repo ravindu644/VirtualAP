@@ -115,4 +115,12 @@ void rules_del(struct nl *nl, int family);
 /* The same from the text of /sys/devices/system/cpu/present, for the tests. */
 void rps_mask_from(const char *present, char *out, size_t size);
 
+/* managed.c: The LAN's IPv6 address from -G. */
+
+/* "2001:db8::5/64" for "2001:db8::5" or the same with /64, ::1 for a bare /64
+ * such as "2001:db8::/64". false outside global and unique local unicast,
+ * 2000::/3 and fc00::/7, for any length but /64, and for an address in
+ * Droidspaces' own prefix. */
+bool gw6_lan(const char *gw6, char *out, size_t size);
+
 #endif

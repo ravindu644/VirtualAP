@@ -77,6 +77,7 @@ prints as it happens and goes to `logs/ap.log`, which each start empties first.
 | `-M` | `PMF` | `0` | `1` turns on Protected Management Frames for `wpa2`. |
 | `-K` | `CONTAINER` | empty, routed | A running Droidspaces container's name: managed mode. |
 | `-m` | `GW_MAC` | empty, random | Managed mode: the MAC of the container's hotspot port. |
+| `-G` | `IP6_GW` | empty, the container's own | Managed mode: the container's IPv6 address on the hotspot; the clients get its /64. |
 | `-T` | `TTL_FIX` | `0` | `1` turns on the TTL fix. |
 | `-6` | `IPV6` | `1` | `0` turns off IPv6 for the clients. Routed mode only. |
 | `-a` | `WIFI_AWAKE` | `0` | `1` keeps the Wi-Fi driver out of its screen-off suspend mode while the hotspot runs. |
@@ -102,6 +103,10 @@ VirtualAP serves no addresses and does no NAT; the container is the router. An O
 is set up for you: it gets a `vaplan` interface on `vaplan0` at the `-g` address, with DHCP, and
 then its firewall zones, port forwards and LuCI apply to the hotspot. Any other container gets
 the `vaplan0` interface and configures it itself. `-o`, `-d` and `-6` do nothing here.
+
+An OpenWrt container gives the hotspot a /64 from its own private prefix. `-G <address>` sets
+the container's IPv6 address there instead, the way `-g` sets the IPv4 one, and the clients get
+its /64. An address `start` cannot use is skipped with a warning.
 
 The container's port gets a new random MAC on every start unless `-m` pins one. Pin it when a
 client, Windows for one, keys its network profile on the gateway's MAC. `stop` leaves the

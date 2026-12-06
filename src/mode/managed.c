@@ -5,6 +5,7 @@
 #include "internal.h"
 #include "mode/mode.h"
 
+#include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -116,22 +117,32 @@ static bool ds_is_openwrt(const char *name) {
 
 /* The OpenWrt LAN as one script run in the container: one droidspaces run
  * instead of thirty, the values as positional parameters. */
-/* $1 gateway, $2 subnet, $3 port, $4 the third octet. Lines starting WARN
- * become warnings in the app's log, the rest plain lines. */
+/* $1 gateway, $2 subnet, $3 port, $4 the third octet, $5 the LAN's IPv6
+ * address from -G, or empty. Lines starting WARN become warnings in the app's
+ * log, the rest plain lines. */
 static const char script[] =
-    "GW=$1 NET=$2 PORT=$3 HINT=$4\n"
+    "GW=$1 NET=$2 PORT=$3 HINT=$4 LAN6=$5\n"
     "uci set network.vaplan=interface\n"
     "uci set network.vaplan.device=\"$PORT\"\n"
     "uci set network.vaplan.proto=static\n"
     "uci set network.vaplan.ipaddr=\"$GW\"\n"
     "uci set network.vaplan.netmask=255.255.255.0\n"
+    /* -G sets the IPv6 side the way ipaddr sets the IPv4 one, on every start,
+     * so a changed address replaces the old one. ip6assign would add a second
+     * /64 from the container's ULA beside it, so it goes. */
+    "if [ -n \"$LAN6\" ]; then\n"
+    "  uci -q delete network.vaplan.ip6assign\n"
+    "  uci set network.vaplan.ip6addr=\"$LAN6\"\n"
+    "else\n"
+    "  uci -q delete network.vaplan.ip6addr\n"
     /* A /64 from the router's ULA; inert without one or an IPv6 upstream. */
-    "uci set network.vaplan.ip6assign=64\n"
+    "  uci set network.vaplan.ip6assign=64\n"
     /* netifd numbers those /64s in interface-name order and renumbers them
      * all when an interface is added, moving every hotspot client to a new
      * subnet; pinned to the IPv4 subnet's number unless set by hand. */
-    "uci -q get network.vaplan.ip6hint >/dev/null 2>&1 ||"
+    "  uci -q get network.vaplan.ip6hint >/dev/null 2>&1 ||"
     " uci set network.vaplan.ip6hint=\"$HINT\"\n"
+    "fi\n"
     "uci commit network\n"
     "uci set dhcp.vaplan=dhcp\n"
     "uci set dhcp.vaplan.interface=vaplan\n"
@@ -190,13 +201,43 @@ static void line(const char *text, void *arg) {
 /* A LAN on the container's VAP_PORT at the gateway's address, its DHCP and
  * router advertisements, and NAT out of its WAN. Best effort: what fails is
  * logged as a warning. */
-static void openwrt_provision(const char *container, const struct subnet *net) {
-  vap_log("Provisioning OpenWrt LAN (%s) on %s...", net->gw, VAP_PORT);
+static void openwrt_provision(const struct vap_opts *o,
+                              const struct subnet *net) {
+  char lan6[INET6_ADDRSTRLEN + 4] = "";
+  /* Like a gateway MAC that cannot be used: said, and the default applies. */
+  if (*o->ip6_gw && !gw6_lan(o->ip6_gw, lan6, sizeof(lan6))) {
+    vap_warn("IPv6 gateway %s is not an address in 2000::/3 or fc00::/7 with "
+             "a /64, or is in Droidspaces' own prefix. The container picks "
+             "the /64.",
+             o->ip6_gw);
+    lan6[0] = '\0';
+  }
+  vap_log("Provisioning OpenWrt LAN (%s%s%s) on %s...", net->gw,
+          *lan6 ? ", " : "", lan6, VAP_PORT);
   char hint[4];
   snprintf(hint, sizeof(hint), "%u", net->third);
-  const char *const args[] = {net->gw, net->net, VAP_PORT, hint, NULL};
-  if (ds_run_script(container, script, args, line, NULL) != 0)
+  const char *const args[] = {net->gw, net->net, VAP_PORT, hint, lan6, NULL};
+  if (ds_run_script(o->container, script, args, line, NULL) != 0)
     vap_warn("OpenWrt provisioning hit issues - check the container.");
+}
+
+bool gw6_lan(const char *gw6, char *out, size_t size) {
+  static const unsigned char zero[8];
+  unsigned char a[16], ds[16];
+  int len, dslen;
+  /* The container's uplink is in Droidspaces' /48, so a LAN in it would
+   * shadow the route out. */
+  if (!prefix_parse(AF_INET6, gw6, a, &len) ||
+      (strchr(gw6, '/') && len != 64) ||
+      ((a[0] & 0xe0) != 0x20 && (a[0] & 0xfe) != 0xfc) ||
+      !prefix_parse(AF_INET6, DS_NAT_NET6, ds, &dslen) || !memcmp(a, ds, 6))
+    return false;
+  /* The all-zero host is the subnet's anycast address, not a gateway. */
+  if (!memcmp(a + 8, zero, sizeof(zero)))
+    a[15] = 1;
+  char text[INET6_ADDRSTRLEN];
+  inet_ntop(AF_INET6, a, text, sizeof(text));
+  return snprintf(out, size, "%s/64", text) < (int)size;
 }
 
 /* The mask is Droidspaces' ds_net_steer_rx, built in 32-bit words for up to
@@ -467,7 +508,7 @@ static int wire(const struct vap_opts *o, pid_t pid, const struct subnet *net,
   /* The container owns L3: OpenWrt is provisioned, anything else gets the
    * port and does the rest itself. */
   if (ds_is_openwrt(o->container)) {
-    openwrt_provision(o->container, net);
+    openwrt_provision(o, net);
   } else {
     vap_log("Container is not OpenWrt - delivered %s. The container must",
             VAP_PORT);

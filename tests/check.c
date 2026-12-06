@@ -1,6 +1,7 @@
 /* Host-side asserts for the engine's pure logic, run by `make check`.
  * Copyright (c) 2026 ravindu644
  * SPDX-License-Identifier: GPL-3.0-or-later */
+#include <netinet/in.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -171,6 +172,28 @@ static void test_rps(void) {
   CHECK(!strcmp(tiny, ""));
 }
 
+static void test_gw6(void) {
+  char a[INET6_ADDRSTRLEN + 4], tiny[8];
+  CHECK(gw6_lan("2001:db8::5", a, sizeof(a)) && !strcmp(a, "2001:db8::5/64"));
+  CHECK(gw6_lan("FD9B:eb8c:afef:42::1/64", a, sizeof(a)) &&
+        !strcmp(a, "fd9b:eb8c:afef:42::1/64"));
+  /* A bare /64 gets ::1. */
+  CHECK(gw6_lan("2001:db8:0:5::/64", a, sizeof(a)) &&
+        !strcmp(a, "2001:db8:0:5::1/64"));
+  /* Next to Droidspaces' /48, not in it. */
+  CHECK(gw6_lan("fd64:7370:1::1", a, sizeof(a)));
+  CHECK(!gw6_lan("fd64:7370:0:42::1", a, sizeof(a)));
+  CHECK(!gw6_lan("2001:db8::1/48", a, sizeof(a)));
+  CHECK(!gw6_lan("2001:db8::1/64x", a, sizeof(a)));
+  CHECK(!gw6_lan("fe80::1", a, sizeof(a)));
+  CHECK(!gw6_lan("ff02::1", a, sizeof(a)));
+  CHECK(!gw6_lan("::1", a, sizeof(a)));
+  CHECK(!gw6_lan("::ffff:192.0.2.1", a, sizeof(a)));
+  CHECK(!gw6_lan("192.168.42.1", a, sizeof(a)));
+  CHECK(!gw6_lan("", a, sizeof(a)));
+  CHECK(!gw6_lan("2001:db8::5", tiny, sizeof(tiny)));
+}
+
 /* Android keeps sleep and echo in /system/bin, and has no /bin. */
 static void test_capture_limit(void) {
   const char *dir = access("/bin/sleep", X_OK) == 0 ? "/bin" : "/system/bin";
@@ -211,6 +234,7 @@ int main(void) {
   test_opts();
   test_state();
   test_rps();
+  test_gw6();
   test_ipt();
   test_radio();
   test_services();
