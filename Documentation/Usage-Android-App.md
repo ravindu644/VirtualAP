@@ -82,6 +82,8 @@ clients never connect or get no address. If that happens, go back to **WPA2-Pers
 
 - **Gateway IP**: the router's address on the hotspot. Blank means `192.168.42.1`. With a
   container it is the address the container's LAN gets.
+- **IPv6 gateway**: with a container only, the container's IPv6 address on the hotspot; devices
+  get addresses in its /64. Blank lets the container pick, from its own private prefix.
 - **DNS Servers**: the servers VirtualAP asks for clients, separated by commas. Blank means
   `1.1.1.1` and `8.8.8.8`. Hidden with a container, which runs its own.
 - **Gateway MAC**: with a container only, the hardware address clients see for their router, from
@@ -159,6 +161,10 @@ Logs** puts it on the clipboard for an issue report.
   the ones to keep, and the rest drop off at **Turn on**.
 - **Start access point at boot**: starts the saved hotspot when the phone boots, before you unlock
   it. It needs the boot module, which the app installs through your root manager.
+- **Keep Wi-Fi awake with screen off**: for phones where a device that joins while the screen is
+  off gets no IPv6 until you turn it on again, MediaTek ones mostly. It costs a little battery, and
+  it can be changed only while the hotspot is stopped. Why:
+  [The monitor](How-It-Works.md#the-monitor).
 
 **Add device** asks for a **MAC address** and a **Name (optional)**. The field takes only 0 to 9
 and a to f, and the colons add themselves. It refuses all zeros, the broadcast address and group

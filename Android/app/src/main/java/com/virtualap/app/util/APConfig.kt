@@ -1,5 +1,7 @@
 package com.virtualap.app.util
 
+import android.system.Os
+import android.system.OsConstants
 import kotlin.random.Random
 
 /** The hotspot configuration: what the UI edits, and ap.conf once it is valid. */
@@ -18,12 +20,12 @@ data class APConfig(
     val pmf: Boolean = false,        // Protected Management Frames (wpa2 only)
     val ttlFix: Boolean = false,     // forwarded packets leave with TTL 64
     val ipv6: Boolean = true,        // IPv6 for clients: NAT66, or the upstream's /64
+    val wifiAwake: Boolean = false,  // the Wi-Fi driver kept out of screen-off suspend mode
     val containerMode: Boolean = false,
     val containerName: String = "",
     val macMode: String = "random",  // random | persistent | static, managed mode only
     val gatewayMac: String = "",     // the MAC persistent and static send
-    val ip6Gateway: String = "",     // managed mode: the LAN's IPv6 gateway, blank = from ula
-    val ula: String = randomUla()    // managed mode: the /48 the LAN's IPv6 /64 comes from
+    val ip6Gateway: String = ""      // managed mode: the LAN's IPv6 gateway, blank = the container's own
 ) {
     /** Open needs no passphrase; WPA (WPA-PSK/SAE) passphrases are 8-63 bytes, as the engine counts. */
     fun passwordValid(): Boolean = security == "open" || password.toByteArray().size in 8..63
@@ -38,7 +40,7 @@ data class APConfig(
     fun isValid(): Boolean =
         ssid.isNotBlank() && ssidFits() && passwordValid() && (ssid + password).none { it == '\n' || it == '\r' } &&
             (gateway.isBlank() || isValidIpv4(gateway)) && isValidDnsList(dnsServers) &&
-            (!containerMode || (containerName.isNotBlank() && macValid() && isValidUla(ula) &&
+            (!containerMode || (containerName.isNotBlank() && macValid() &&
                 (ip6Gateway.isBlank() || isValidIp6Gateway(ip6Gateway))))
 
     /**
@@ -60,11 +62,11 @@ data class APConfig(
         "PMF" to pmf.flag(),
         "TTL_FIX" to ttlFix.flag(),
         "IPV6" to ipv6.flag(),
+        "WIFI_AWAKE" to wifiAwake.flag(),
         "CONTAINER" to if (containerMode) containerName else "",
         "GW_MAC" to if (macMode == "random") "" else gatewayMac,
         "MAC_MODE" to macMode,
-        "IP6_GW" to ip6Gateway,
-        "ULA" to ula
+        "IP6_GW" to ip6Gateway
     ).joinToString("") { (key, value) -> "$key=${Backend.quote(value)}\n" }
 
     companion object {
@@ -97,14 +99,13 @@ data class APConfig(
                 pmf = bool("PMF", defaults.pmf),
                 ttlFix = bool("TTL_FIX", defaults.ttlFix),
                 ipv6 = bool("IPV6", defaults.ipv6),
+                wifiAwake = bool("WIFI_AWAKE", defaults.wifiAwake),
                 containerMode = container.isNotEmpty(),
                 containerName = container,
                 // A file from before MAC_MODE: a kept MAC is what persistent means.
                 macMode = str("MAC_MODE", if (mac.isEmpty()) "random" else "persistent"),
                 gatewayMac = mac,
-                ip6Gateway = str("IP6_GW", ""),
-                // A file from before ULA gets a random one, kept from the next save on.
-                ula = str("ULA", "").ifEmpty { defaults.ula }
+                ip6Gateway = str("IP6_GW", "")
             )
         }
 
@@ -140,57 +141,20 @@ data class APConfig(
             return b.joinToString(":") { "%02x".format(it) }
         }
 
-        /** RFC 4193: fd, then 40 random bits, so no two hotspots share a prefix. */
-        fun randomUla(): String {
-            val b = Random.nextBytes(5)
-            return "fd%02x:%02x%02x:%02x%02x::/48".format(b[0], b[1], b[2], b[3], b[4])
-        }
-
-        private val ulaRegex = Regex("^fd[0-9a-f]{2}(:[0-9a-f]{1,4}){2}::/48$", RegexOption.IGNORE_CASE)
-
-        /**
-         * A /48 in fd00::/8 as the engine takes it, and never Droidspaces' fd64:7370::/48, which
-         * the container's own uplink already uses.
-         */
-        fun isValidUla(ula: String): Boolean =
-            ulaRegex.matches(ula) &&
-                ula.substringBefore("::").split(":").map { it.toInt(16) } != listOf(0xfd64, 0x7370, 0)
-
-        /**
-         * An IPv6 address's 16 bytes, or null. inet_pton's grammar less the dotted IPv4 tail,
-         * which no gateway here needs. InetAddress would send whatever it cannot parse to DNS,
-         * and the numeric-only parser needs API 29.
-         */
-        fun parseIpv6(text: String): ByteArray? {
-            val halves = text.split("::")
-            if (halves.size > 2) return null
-            fun groups(s: String) = if (s.isEmpty()) emptyList() else s.split(":")
-            val head = groups(halves[0])
-            val tail = if (halves.size == 2) groups(halves[1]) else emptyList()
-            // "::" stands for at least one zero group, and without it there are exactly eight.
-            val zeros = 8 - head.size - tail.size
-            if (if (halves.size == 2) zeros < 1 else zeros != 0) return null
-            val all = head + List(zeros) { "0" } + tail
-            if (all.any { g -> g.length !in 1..4 || g.any { it !in '0'..'9' && it.lowercaseChar() !in 'a'..'f' } })
-                return null
-            return all.flatMap { val v = it.toInt(16); listOf((v shr 8).toByte(), v.toByte()) }.toByteArray()
-        }
-
-        private val dsPrefix = parseIpv6("fd64:7370::")!!.copyOf(6)
+        private val dsPrefix = listOf(0xfd, 0x64, 0x73, 0x70, 0, 0).map { it.toByte() }
 
         /**
          * The LAN's IPv6 gateway as the engine takes it: in 2000::/3 or fc00::/7, bare or with
          * /64, and not in Droidspaces' fd64:7370::/48, which the container's uplink uses.
+         * Os.inet_pton and not InetAddress, which asks DNS about what it cannot parse.
          */
         fun isValidIp6Gateway(gw: String): Boolean {
-            val b = parseIpv6(gw.removeSuffix("/64")) ?: return false
+            // An IPv4-mapped address comes back as four bytes.
+            val b = Os.inet_pton(OsConstants.AF_INET6, gw.trim().removeSuffix("/64"))?.address
+                ?.takeIf { it.size == 16 } ?: return false
             val first = b[0].toInt() and 0xff
-            return (first shr 5 == 1 || first shr 1 == 0x7e) && !b.copyOf(6).contentEquals(dsPrefix)
+            return (first and 0xe0 == 0x20 || first and 0xfe == 0xfc) && b.take(6) != dsPrefix
         }
-
-        /** "fd12:3456:789a:42" for a gateway in x.x.42.x: the LAN's /64 as the engine numbers it. */
-        fun ulaSubnet(ula: String, gateway: String): String =
-            ula.substringBefore("::") + ":" + gateway.ifBlank { DEFAULT_GATEWAY }.split(".")[2]
 
         /** Widths the band can carry. 80 MHz only exists on 5 GHz. */
         fun widthsForBand(band: String): List<String> =

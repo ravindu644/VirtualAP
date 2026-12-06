@@ -75,10 +75,12 @@ bool dns_any(const char *dns);
 
 /* ap.c: What both modes share: ap0 itself and the daemons on it. */
 
-/* Create ap0 on the physical Wi-Fi interface, after removing a stale one.
- * 0, or -1 after logging why. */
+/* Create ap0 on the physical Wi-Fi interface, after removing a stale one of
+ * ours, or borrow the idle one Android made. 0, or -1 after logging why. */
 int ap_iface_create(const char *phy_iface);
-/* nl80211's delete, the link delete when the driver will not. */
+/* The ap0 this engine made is deleted, nl80211's delete, the link delete
+ * when the driver will not; a borrowed one is given back, down and with no
+ * address; one with no record of ours is not touched. */
 void ap_iface_del(void);
 /* Band, channel and width for -b/-c/-W, the station and the chip, the 5 GHz
  * NO-IR fix included. */
@@ -113,18 +115,12 @@ void rules_del(struct nl *nl, int family);
 /* The same from the text of /sys/devices/system/cpu/present, for the tests. */
 void rps_mask_from(const char *present, char *out, size_t size);
 
-/* managed.c: The LAN's IPv6 address from -G or -u. */
+/* managed.c: The LAN's IPv6 address from -G. */
 
 /* "2001:db8::5/64" for "2001:db8::5" or the same with /64, ::1 for a bare /64
  * such as "2001:db8::/64". false outside global and unique local unicast,
  * 2000::/3 and fc00::/7, for any length but /64, and for an address in
  * Droidspaces' own prefix. */
 bool gw6_lan(const char *gw6, char *out, size_t size);
-
-/* "fdxx:xxxx:xxxx:42::1/64" for a gateway whose third octet is 42: the /48's
- * /64 numbered the way ip6hint and the routed NAT66 /64 number it, and ::1 for
- * the gateway as .1 is for IPv4. false for anything but a /48 in fd00::/8, or
- * for Droidspaces' own, which the container's uplink already uses. */
-bool ula_lan(const char *ula, unsigned char third, char *out, size_t size);
 
 #endif

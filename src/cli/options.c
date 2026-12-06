@@ -50,6 +50,12 @@ const struct vap_key vap_keys[] = {
      "private prefix when the kernel can, else the upstream's\n"
      "own /64 with an NDP proxy. Routed mode only.",
      0},
+    {'a', "WIFI_AWAKE", F(wifi_awake), "0", "<0|1>",
+     "Keep the WiFi driver out of its screen-off suspend mode\n"
+     "while the AP runs (0=off [default], 1=on): MediaTek's\n"
+     "drops what clients multicast there, Router Solicitations,\n"
+     "DHCPv6 and mDNS among it.",
+     0},
     {'K', "CONTAINER", F(container), "", "<container>",
      "Managed mode: hand the AP's LAN to a Droidspaces\n"
      "container (it owns DHCP/DNS/NAT). Disables -o/-g/-d.",
@@ -61,14 +67,8 @@ const struct vap_key vap_keys[] = {
      0},
     {'G', "IP6_GW", F(ip6_gw), "", "<address>",
      "Managed mode: the LAN gateway's IPv6 address, in\n"
-     "2000::/3 or fc00::/7; the clients get its /64\n"
-     "(empty = from -u [default]).",
-     0},
-    {'u', "ULA", F(ula), "", "<prefix>",
-     "Managed mode: the /48 in fd00::/8 the container's LAN\n"
-     "takes its IPv6 /64 from, numbered after the gateway's\n"
-     "third octet, gateway ::1 (empty = a /64 from the\n"
-     "container's own ULA [default]).",
+     "2000::/3 or fc00::/7; the clients get its /64 (empty =\n"
+     "a /64 from the container's own ULA [default]).",
      0},
 };
 const size_t vap_nkeys = sizeof(vap_keys) / sizeof(vap_keys[0]);
@@ -164,7 +164,7 @@ void print_usage(const char *prog) {
          "\nstart options:\n",
          prog, prog, prog, prog, prog, prog, prog, prog);
   /* Start order, the one people read, not ap.conf's. */
-  static const char order[] = "spobcWgdwHAMKmGuT6";
+  static const char order[] = "spobcWgdwHAMKmGT6a";
   for (const char *f = order; *f; f++) {
     const struct vap_key *k = by_flag(*f);
     if (!k)

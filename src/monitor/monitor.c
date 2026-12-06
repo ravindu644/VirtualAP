@@ -13,6 +13,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/signalfd.h>
 #include <sys/socket.h>
 #include <time.h>
@@ -20,6 +21,7 @@
 
 #include "core/core.h"
 #include "mode/mode.h"
+#include "radio/radio.h"
 
 /* Quiet for 200 ms after the last event before looking, so a burst (netd
  * swapping a network rewrites dozens of rules) costs one reprobe; a second
@@ -34,6 +36,32 @@
 #define APP_RECEIVER "com.virtualap.app/.HotspotBootReceiver"
 /* Known IPv6 clients are re-installed and pruned every 20 beats. */
 #define REFRESH_BEATS 20
+
+/* -a. Android puts the Wi-Fi driver into suspend mode at every screen off,
+ * and MediaTek's takes the AP's BSS in with the phone's own, where the
+ * firmware drops what clients multicast: Router Solicitations, DHCPv6, mDNS.
+ * So it is taken back out on every beat, not once. MediaTek's driver returns
+ * at once when it is already out; Broadcom's sets its power saving again each
+ * time, which is why this is off unless asked for. Nothing is put back at the
+ * stop: Android asks again at the next screen off. Not for a hotspot whose
+ * hostapd died, which the monitor outlives. The supplicant's answer never
+ * comes back, so what is logged is the asking, once each time it changes. */
+static void keep_awake(const struct vap_opts *o) {
+  static int last = 1;
+  if (strcmp(o->wifi_awake, "1") || pidfile_ours(HOSTAPD_PID, "hostapd") <= 0)
+    return;
+  int ret = wifi_awake(o->phy_iface) < 0 ? -1 : 0;
+  if (ret == last)
+    return;
+  last = ret;
+  if (ret < 0)
+    vap_warn("Could not ask the WiFi driver to stay out of suspend mode: no "
+             "wpa_supplicant on %s (is WiFi on?).",
+             o->phy_iface);
+  else
+    vap_log("Asked the WiFi driver to stay out of suspend mode while the AP "
+            "runs.");
+}
 
 static long long now_ms(void) {
   struct timespec ts;
@@ -149,6 +177,7 @@ static void run(const struct vap_opts *o, struct routed *r, int ev, int sig,
     _exit(1);
   int v6 = r ? discovery(&nl, o, r) : -1;
   vap_log("Monitor running (PID %d).", (int)getpid());
+  keep_awake(o);
   if (write(ready, "1", 1) < 0)
     _exit(1);
   close(ready);
@@ -197,6 +226,7 @@ static void run(const struct vap_opts *o, struct routed *r, int ev, int sig,
     if (t >= beat + BEAT_MS) {
       beat = t;
       tell_app();
+      keep_awake(o);
       if (v6 >= 0) {
         if (++beats % REFRESH_BEATS == 0)
           v6disc_refresh();

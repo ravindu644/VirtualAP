@@ -118,8 +118,8 @@ static bool ds_is_openwrt(const char *name) {
 /* The OpenWrt LAN as one script run in the container: one droidspaces run
  * instead of thirty, the values as positional parameters. */
 /* $1 gateway, $2 subnet, $3 port, $4 the third octet, $5 the LAN's IPv6
- * address from -G or -u, or empty. Lines starting WARN become warnings in the
- * app's log, the rest plain lines. */
+ * address from -G, or empty. Lines starting WARN become warnings in the app's
+ * log, the rest plain lines. */
 static const char script[] =
     "GW=$1 NET=$2 PORT=$3 HINT=$4 LAN6=$5\n"
     "uci set network.vaplan=interface\n"
@@ -127,9 +127,9 @@ static const char script[] =
     "uci set network.vaplan.proto=static\n"
     "uci set network.vaplan.ipaddr=\"$GW\"\n"
     "uci set network.vaplan.netmask=255.255.255.0\n"
-    /* -G or -u sets the IPv6 side the way ipaddr sets the IPv4 one, on every
-     * start, so a changed address replaces the old one. ip6assign would add a
-     * second /64 from the container's ULA beside it, so it goes. */
+    /* -G sets the IPv6 side the way ipaddr sets the IPv4 one, on every start,
+     * so a changed address replaces the old one. ip6assign would add a second
+     * /64 from the container's ULA beside it, so it goes. */
     "if [ -n \"$LAN6\" ]; then\n"
     "  uci -q delete network.vaplan.ip6assign\n"
     "  uci set network.vaplan.ip6addr=\"$LAN6\"\n"
@@ -154,13 +154,6 @@ static const char script[] =
     "uci set dhcp.vaplan.ra=server\n"
     "uci set dhcp.vaplan.dhcpv6=server\n"
     "uci set dhcp.vaplan.ra_default=1\n"
-    /* M as well as odhcpd's default O: clients that do DHCPv6, Windows and
-     * Linux among them, then take an address from it beside SLAAC's, so a
-     * static lease's IPv6 suffix reaches them. With O alone they ask it for
-     * DNS only. Android never asks and keeps SLAAC. */
-    "uci -q delete dhcp.vaplan.ra_flags\n"
-    "uci add_list dhcp.vaplan.ra_flags=managed-config\n"
-    "uci add_list dhcp.vaplan.ra_flags=other-config\n"
     /* odhcpd advertises the port's MTU, 1508, and clients would send it. */
     "uci set dhcp.vaplan.ra_mtu=1500\n"
     "uci commit dhcp\n"
@@ -211,16 +204,14 @@ static void line(const char *text, void *arg) {
 static void openwrt_provision(const struct vap_opts *o,
                               const struct subnet *net) {
   char lan6[INET6_ADDRSTRLEN + 4] = "";
-  /* The gateway as typed wins, then the /64 numbered from the ULA, then, with
-   * both empty or refused, the script's /64 from the container's own ULA. */
-  if (*o->ip6_gw && !gw6_lan(o->ip6_gw, lan6, sizeof(lan6)))
-    vap_warn("IPv6 gateway %s is not in 2000::/3 or fc00::/7 with a /64, or "
-             "is in Droidspaces' own prefix - ignored.",
+  /* Like a gateway MAC that cannot be used: said, and the default applies. */
+  if (*o->ip6_gw && !gw6_lan(o->ip6_gw, lan6, sizeof(lan6))) {
+    vap_warn("IPv6 gateway %s is not an address in 2000::/3 or fc00::/7 with "
+             "a /64, or is in Droidspaces' own prefix. The container picks "
+             "the /64.",
              o->ip6_gw);
-  if (!*lan6 && *o->ula && !ula_lan(o->ula, net->third, lan6, sizeof(lan6)))
-    vap_warn("ULA %s is not a /48 in fd00::/8, or is Droidspaces' own - the "
-             "LAN takes a /64 from the container's ULA.",
-             o->ula);
+    lan6[0] = '\0';
+  }
   vap_log("Provisioning OpenWrt LAN (%s%s%s) on %s...", net->gw,
           *lan6 ? ", " : "", lan6, VAP_PORT);
   char hint[4];
@@ -230,46 +221,20 @@ static void openwrt_provision(const struct vap_opts *o,
     vap_warn("OpenWrt provisioning hit issues - check the container.");
 }
 
-/* The container's uplink already uses Droidspaces' fd64:7370::/48, so a LAN
- * in it would shadow the route out. */
-static bool in_ds_prefix(const unsigned char a[16]) {
-  unsigned char ds[16];
-  int len;
-  return !prefix_parse(AF_INET6, DS_NAT_NET6, ds, &len) || !memcmp(a, ds, 6);
-}
-
 bool gw6_lan(const char *gw6, char *out, size_t size) {
   static const unsigned char zero[8];
-  unsigned char a[16];
-  int len;
+  unsigned char a[16], ds[16];
+  int len, dslen;
+  /* The container's uplink is in Droidspaces' /48, so a LAN in it would
+   * shadow the route out. */
   if (!prefix_parse(AF_INET6, gw6, a, &len) ||
       (strchr(gw6, '/') && len != 64) ||
-      ((a[0] & 0xe0) != 0x20 && (a[0] & 0xfe) != 0xfc) || in_ds_prefix(a))
+      ((a[0] & 0xe0) != 0x20 && (a[0] & 0xfe) != 0xfc) ||
+      !prefix_parse(AF_INET6, DS_NAT_NET6, ds, &dslen) || !memcmp(a, ds, 6))
     return false;
   /* The all-zero host is the subnet's anycast address, not a gateway. */
   if (!memcmp(a + 8, zero, sizeof(zero)))
     a[15] = 1;
-  char text[INET6_ADDRSTRLEN];
-  inet_ntop(AF_INET6, a, text, sizeof(text));
-  return snprintf(out, size, "%s/64", text) < (int)size;
-}
-
-bool ula_lan(const char *ula, unsigned char third, char *out, size_t size) {
-  unsigned char a[16];
-  int len;
-  if (!prefix_parse(AF_INET6, ula, a, &len) || len != 48 || a[0] != 0xfd ||
-      in_ds_prefix(a))
-    return false;
-  for (int i = 6; i < 16; i++)
-    if (a[i])
-      return false;
-  /* 42 read as hex, the way ip6hint reads it: fdxx:xxxx:xxxx:42::/64. */
-  char hint[4];
-  snprintf(hint, sizeof(hint), "%u", third);
-  unsigned long id = strtoul(hint, NULL, 16);
-  a[6] = (unsigned char)(id >> 8);
-  a[7] = (unsigned char)id;
-  a[15] = 1;
   char text[INET6_ADDRSTRLEN];
   inet_ntop(AF_INET6, a, text, sizeof(text));
   return snprintf(out, size, "%s/64", text) < (int)size;
