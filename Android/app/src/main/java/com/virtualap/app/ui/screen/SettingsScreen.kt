@@ -325,14 +325,6 @@ private fun HotspotAccessGroup(vm: APViewModel, raised: Boolean) {
             enabled = on || !allowed.isNullOrEmpty()
         )
         GroupDivider()
-        SwitchItem(
-            icon = Icons.Default.PowerSettingsNew,
-            title = stringResource(R.string.start_at_boot_label),
-            summary = stringResource(R.string.start_at_boot_desc),
-            checked = vm.startAtBoot,
-            onCheckedChange = { enabled -> act { vm.updateStartAtBoot(enabled) } }
-        )
-        GroupDivider()
         // In ap.conf with the main screen's settings, so a boot start has it too. The
         // engine reads it at the start, so it is locked from then until the stop is over.
         val locked = vm.status.running || vm.phase != Hotspot.Phase.IDLE
@@ -343,6 +335,14 @@ private fun HotspotAccessGroup(vm: APViewModel, raised: Boolean) {
             checked = vm.config.wifiAwake,
             onCheckedChange = { vm.config = vm.config.copy(wifiAwake = it) },
             enabled = !locked
+        )
+        GroupDivider()
+        SwitchItem(
+            icon = Icons.Default.PowerSettingsNew,
+            title = stringResource(R.string.start_at_boot_label),
+            summary = stringResource(R.string.start_at_boot_desc),
+            checked = vm.startAtBoot,
+            onCheckedChange = { enabled -> act { vm.updateStartAtBoot(enabled) } }
         )
     }
 
