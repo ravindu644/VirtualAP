@@ -32,6 +32,10 @@ int run_lines(const char *const argv[], const char *input,
 int run_shown(const char *const argv[]);
 /* argv with stdout and stderr on /dev/null; exit code or -1. */
 int run_quiet(const char *const argv[]);
+/* run_quiet that does not wait for argv to end, for the monitor, whose loop
+ * must not stand still behind a program it wants nothing back from. 0 once
+ * argv is started, whatever becomes of it. */
+int run_detached(const char *const argv[]);
 
 /* proc.c: Pid files that never signal a stranger. */
 

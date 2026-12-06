@@ -1,7 +1,7 @@
 name: VirtualAP CI
 
-# Every push and pull request builds the static binaries and the APK and
-# uploads the APK as an artifact. A v* tag, or a manual run with tag_name,
+# Every push and pull request builds the static binaries, runs the engine's
+# tests, builds the APK and uploads it as an artifact. A v* tag, or a manual run with tag_name,
 # also publishes it as a GitHub release. The APK is signed with the release
 # key when the RELEASE_KEYSTORE, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD
 # secrets are set, and with a throwaway key when they are not (a fork, a pull
@@ -122,9 +122,19 @@ jobs:
         done
 
     - name: Build virtualap
+      run: make aarch64 armhf WERROR=1
+
+    # As root, the way Droidspaces' CI runs its daemon. The netlink tests work
+    # in a network namespace of their own, and a plain user gets one through a
+    # user namespace, which the runner's AppArmor refuses: they were skipped,
+    # and that still ends in "check: ok". Root needs no user namespace, and it
+    # also runs the Android 15 uid range check a mapped root cannot. A network
+    # namespace that cannot be had fails loudly here instead of passing as
+    # skipped.
+    - name: Test the engine
       run: |
-        make check
-        make aarch64 armhf WERROR=1
+        sudo unshare -n true || { echo "No network namespace here: the netlink tests would be skipped"; exit 1; }
+        sudo make check
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4

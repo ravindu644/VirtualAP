@@ -1,108 +1,77 @@
+<img src="Documentation/resources/readme/hero.png" alt="Your phone, a real router. VirtualAP turns your phone's Wi-Fi into an access point and hands it to OpenWrt, running in Droidspaces on the phone's own kernel." width="100%">
+
+[![Latest release](https://img.shields.io/github/v/release/ravindu644/VirtualAP?label=Release&style=for-the-badge)](https://github.com/ravindu644/VirtualAP/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](./LICENSE)
+
 # VirtualAP
 
-Turn a rooted Android phone into a real Wi-Fi router.
+VirtualAP turns a rooted Android phone into a real Wi-Fi router. It runs an access point on the
+phone's own Wi-Fi chip, and you choose the network name, the band, the gateway address and where
+your devices' traffic goes. There is nothing to flash and no reboot, and stopping it takes back
+everything it changed.
 
-VirtualAP runs a proper access point on your phone's Wi-Fi chip. You pick the network
-name, password, band and channel, the gateway address your devices see, and where their
-traffic goes: mobile data, Wi-Fi, or a VPN.
-
-## What you can do
-
-- **Run OpenWrt as your hotspot's router.** Firewall zones, port forwards, traffic rules,
-  bandwidth limits and the LuCI web interface, all on your phone. See managed mode below.
-- **Share a VPN.** Every device on the hotspot goes through your phone's VPN. Nothing to
-  install on the TV, the console or the laptop.
-- **Repeat Wi-Fi.** Stay connected to a Wi-Fi network and rebroadcast it as your own.
-- **Keep a fixed gateway.** The gateway address never changes, so port forwards and saved
-  SSH targets keep working.
-- **Tune the radio.** 2.4 or 5 GHz, channel and width, WPA2 or WPA3, hidden network name.
-- **Hide tethering from your operator** with the optional TTL fix, on kernels that
-  support it.
-
-## Managed mode: OpenWrt runs your hotspot
-
-This is what sets VirtualAP apart. Hand the hotspot to an OpenWrt container running in
-[Droidspaces](https://github.com/ravindu644/Droidspaces-OSS), and OpenWrt manages every
-connected device the way a real Wi-Fi router does. Open the gateway address you chose in a
-browser and you are in LuCI.
-
-With OpenWrt in charge you can:
-
-- build a firewall with as many zones as you like
-- set up port forwards and traffic rules
-- limit bandwidth and speed per device
-- run a guest network that cannot reach your other devices
-- see every connected device, and give it a fixed address and a name
-- choose the DNS servers for the whole network, and add ad blocking for every device from
-  OpenWrt's package feed
-- give your devices IPv6 as well as IPv4
-- put your Droidspaces containers behind the same router, on the same network as your Wi-Fi
-  devices or walled off from them
-- install anything else OpenWrt offers with `opkg`
-
-OpenWrt's WAN side is Droidspaces, and Droidspaces switches uplinks in real time between
-mobile data, Wi-Fi and VPN tunnels. Your hotspot gets that for free:
-
-1. In Droidspaces, set `tun0` as the first upstream interface of the OpenWrt container,
-   followed by `wlan0` and `rmnet0`. Your VPN is not running yet, so `tun0` does not exist.
-2. Start VirtualAP. Your hotspot's traffic leaves through Wi-Fi or mobile data.
-3. Start your VPN app. Droidspaces sees `tun0` appear and moves OpenWrt onto it, so every
-   device on the hotspot is behind the VPN a moment later. Nothing to restart.
-
-OpenWrt runs in a container on the phone's own kernel, no virtual machine in between.
-
-Managed mode needs:
-
-- root access
-- [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) installed and working
-- the OpenWrt container from the
-  [official Droidspaces rootfs repository](https://github.com/Droidspaces/Droidspaces-rootfs-builder/releases),
-  installed and running
-
-## Interface mode
-
-The simple mode, with no container and no web interface. VirtualAP hands out addresses
-itself, gives your devices IPv6 when the upstream has it, and sends them out through the
-interface you pick, or follows whichever network Android is currently using. It is all you
-need to share a VPN or to repeat Wi-Fi.
-
-## Requirements
-
-- A rooted phone
-- Android 8.0 or newer
-- An ARM phone, 64-bit or 32-bit. One APK covers both.
-- For access point auto-start: Magisk or KernelSU.
-- For managed mode: Droidspaces and its OpenWrt container (see above)
-- For the TTL fix: a kernel that supports it. The app tests for it and greys the option out
-  when it is missing, and the hotspot works the same without it.
+- **Real OpenWrt runs your hotspot.** Hand it to an OpenWrt container in
+  [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) and manage it from LuCI: firewall
+  zones, port forwards, traffic rules, AdGuard Home or Pi-hole.
+- **Share your VPN** with every device on the hotspot. Nothing to install on the TV or the console.
+- **Repeat Wi-Fi.** Stay on a Wi-Fi network and rebroadcast it as your own.
+- **Tune it like a router.** 2.4 or 5 GHz, channel and width, WPA2 or WPA3, a hidden name, a fixed
+  gateway, blocked devices, and a TTL fix that hides tethering from your operator.
+- **It keeps going.** The hotspot follows your phone from Wi-Fi to mobile data without a restart,
+  and comes back after a reboot.
 
 ## Get started
 
-1. Download the latest APK from [Releases](https://github.com/ravindu644/VirtualAP/releases)
-   and install it.
-2. Open the app and grant root. It sets up everything it needs by itself, including the
-   optional Magisk/KernelSU boot module. There is nothing to flash or reboot.
-3. Enter a network name and a password.
-4. Choose the upstream: an **interface** (or Auto), or your OpenWrt **container** for
-   managed mode.
-5. Start the hotspot and connect your devices.
+1. You need a rooted ARM phone on Android 8.0 or newer. The [installation guide](Documentation/Installation.md) has the rest.
+2. Install the APK from the [latest release](https://github.com/ravindu644/VirtualAP/releases/latest), open it and grant root. It sets itself up.
+3. Enter a network name and a password, pick an upstream and tap **Start Access Point**.
 
-Enable **Start access point at boot** in Settings to bring it back after a reboot.
+For OpenWrt in charge, follow [Run OpenWrt as your hotspot's router](Documentation/Recipes.md#run-openwrt-as-your-hotspots-router).
+For scripts, see the [command line reference](Documentation/Command-Line.md).
 
-In managed mode, open `http://<your gateway address>` from a connected device to reach
-LuCI.
+## Screenshots
 
-## More
+<table>
+  <tr>
+    <td width="25%" align="center"><img src="Documentation/resources/gallery/01-main.png" width="100%"><br>Main screen</td>
+    <td width="25%" align="center"><img src="Documentation/resources/gallery/02-main-options.png" width="100%"><br>Upstream</td>
+    <td width="25%" align="center"><img src="Documentation/resources/gallery/04-devices.png" width="100%"><br>Devices</td>
+    <td width="25%" align="center"><img src="Documentation/resources/gallery/07-settings.png" width="100%"><br>Settings</td>
+  </tr>
+</table>
 
-- [How it works](Documentation/How-It-Works.md): the routing, IPv6, the bridge, the radio,
-  the files on the phone, and how the binaries and the APK are built
-- [Contributing](CONTRIBUTING.md)
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="Documentation/resources/openwrt/02-luci-interfaces.png" width="100%"><br>The hotspot in LuCI</td>
+    <td width="33%" align="center"><img src="Documentation/resources/openwrt/03-luci-port-forwards.png" width="100%"><br>Port forwards</td>
+    <td width="33%" align="center"><img src="Documentation/resources/openwrt/06-adguard-home.png" width="100%"><br>AdGuard Home</td>
+  </tr>
+</table>
+
+> [!WARNING]
+> VirtualAP runs as root and changes your phone's routing and firewall while the hotspot is on.
+> The TTL fix hides tethering from your operator, which your mobile plan's terms may not allow.
+
+## Documentation
+
+| Page | What it covers |
+|------|----------------|
+| [Installation](Documentation/Installation.md) | What you need, installing, the boot module, updating and uninstalling. |
+| [Android app guide](Documentation/Usage-Android-App.md) | Every screen and control in the app. |
+| [Recipes](Documentation/Recipes.md) | OpenWrt as your router, sharing a VPN, repeating Wi-Fi and more, step by step. |
+| [Command line reference](Documentation/Command-Line.md) | Every `virtualap` command and option, for scripts and a root shell. |
+| [Troubleshooting](Documentation/Troubleshooting.md) | From the error you see to the fix. |
+| [How it works](Documentation/How-It-Works.md) | The routing, IPv6, the bridge, the radio, the files on the phone and the build. |
+
+Developers: [CONTRIBUTING.md](CONTRIBUTING.md) and [DESIGN.md](DESIGN.md).
+
+## Credits
+
+- [hostapd](https://w1.fi/hostapd/), the access point daemon, under the BSD license ([our fork](https://github.com/Droidspaces/hostapd-vap)).
+- [dnsmasq](https://thekelleys.org.uk/dnsmasq/doc.html), DHCP and DNS for the hotspot, under the GPL ([our fork](https://github.com/Droidspaces/dnsmasq-vap)).
+- [JetBrains Mono](https://www.jetbrains.com/lp/mono/), the log's typeface, under the [SIL Open Font License 1.1](https://scripts.sil.org/OFL).
 
 ## License
 
-GNU General Public License v3.0. See [LICENSE](LICENSE).
-
-VirtualAP grew out of the
-[`start-hotspot`](https://github.com/ravindu644/Ubuntu-Chroot/blob/main/tools/start-hotspot)
-script from [Ubuntu-Chroot](https://github.com/ravindu644/Ubuntu-Chroot); the app is written
-with the help of an AI assistant.
+[GNU General Public License v3.0](./LICENSE). Copyright (C) 2026 [ravindu644](https://github.com/ravindu644) and contributors.
+The app is written with the help of an AI assistant.

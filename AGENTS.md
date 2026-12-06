@@ -73,10 +73,20 @@ smaller diff in the right place is the goal, not a smaller diff anywhere.
 
 In the documents, every fact is stated once, on the page where a reader looks for it, and
 the other pages link to it. The split is fixed: README.md says what, for whom and the steps;
-How-It-Works.md holds every technical fact; this file holds the rules for agents;
-CONTRIBUTING.md says how a human gets a change merged and holds the inventory; DESIGN.md
-holds the UI values. DESIGN.md's tables stay, they are role maps and sizes that do not work
-as prose; elsewhere a list or a paragraph.
+under `Documentation/`, the user pages, in reading order, are Installation.md (getting it
+installed and removed), Usage-Android-App.md (every screen, one `##` each, labels exactly as
+`strings.xml` has them), Recipes.md (one goal each, bold numbered steps), Command-Line.md
+(every `virtualap` command and option, from `vap_keys` and `print_usage`) and
+Troubleshooting.md (symptom, cause, fix), chained by a `Previous: | Next:` footer;
+How-It-Works.md holds every technical fact and sits outside that chain; this file holds the
+rules for agents; CONTRIBUTING.md says how a human gets a change merged and holds the
+inventory; DESIGN.md holds the UI values. User pages are for someone who just installed the
+app: mechanism goes in How-It-Works.md and gets a link. DESIGN.md's tables stay, they are role
+maps and sizes that do not work as prose; elsewhere a list or a paragraph. A docs change is
+done when every relative link and anchor resolves, `grep -c '—'` finds none, every label and
+option named matches the source, and a label or option renamed in code is renamed on its page
+in the same commit. Screenshots live in `Documentation/resources/` with private values
+blacked out.
 
 ## UI changes
 
@@ -142,10 +152,10 @@ is a bug, not a shortcut.
   the app streams into its log sheet with the `[WARN]` and `[ERROR]` tags it reads, and
   append a timestamped copy to `logs/ap.log`. The app never reads that file. A bare
   `printf` is invisible in the log, and anything on stderr is lost.
-- Programs are run by `core/proc` (`run_quiet`, `run_capture`, `run_shown`, `run_logged`,
-  `run_lines`), never `popen` or `system`: Android has no `/bin/sh`, and each child gets
-  `/dev/null` for stdin and a clean signal mask. Pid files go through its `pidfile_*`
-  functions, which signal only a process running the expected program.
+- Programs are run by `core/proc` (`run_quiet`, `run_detached`, `run_capture`, `run_shown`,
+  `run_logged`, `run_lines`), never `popen` or `system`: Android has no `/bin/sh`, and each
+  child gets `/dev/null` for stdin and a clean signal mask. Pid files go through its
+  `pidfile_*` functions, which signal only a process running the expected program.
 - The settings live in one table, `vap_keys` in `cli/options.c`: flag letter, `ap.conf`
   key, default, usage text. A new setting is a field in `struct vap_opts` and a row there,
   and a field in `APConfig`; parsing and the usage text follow. Every value goes through

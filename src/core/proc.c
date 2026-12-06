@@ -61,6 +61,16 @@ int run_quiet(const char *const argv[]) {
   return pid < 0 ? -1 : wait_exit(pid);
 }
 
+int run_detached(const char *const argv[]) {
+  fflush(stdout);
+  pid_t pid = fork();
+  /* This one exits as soon as argv is started, which leaves argv to init:
+   * nobody here has to wait for it, and it is still reaped. */
+  if (pid == 0)
+    _exit(start(argv, -1, -1, -1) < 0);
+  return pid < 0 ? -1 : wait_exit(pid);
+}
+
 int run_shown(const char *const argv[]) {
   pid_t pid = start(argv, -1, STDOUT_FILENO, STDERR_FILENO);
   return pid < 0 ? -1 : wait_exit(pid);
