@@ -202,6 +202,12 @@ is up, which is Android's own hotspot running, or that is not an AP, makes the s
 without touching it. `run/ap0.owner` records which it was, made or borrowed, with the boot
 it was written in, and neither a start nor a stop touches an `ap0` it has no record for.
 
+The chip's power is Android's. `ap0` is added through `wlan0`, and a driver whose chip is
+powered down refuses it: gen4m with `Bad address`. With Wi-Fi off the framework keeps the
+chip up, and `wlan0` with it, only in its scan-only mode, which runs while Wi-Fi scanning and
+Location are both on. The hotspot starts in that state as it does with Wi-Fi on. With both
+off the start fails and says so, told apart by `wlan0` being down.
+
 Most phone chips can only beacon on the channel the station is connected to, so the
 backend follows the station's channel when it fits the band. The station's channel comes
 from the frequency of the BSS it is associated with in the scan results, which is what

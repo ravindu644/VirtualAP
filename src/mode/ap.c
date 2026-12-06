@@ -314,10 +314,10 @@ void arp_find(const char *arp, const char *mac, const char *gw, char ip[16]) {
     strcpy(ip, other);
 }
 
-static bool ap_iface_up(void) {
-  char flags[16];
-  return read_file("/sys/class/net/" AP_IFACE "/flags", flags, sizeof(flags)) >
-             0 &&
+static bool iface_up(const char *ifname) {
+  char path[64], flags[16];
+  snprintf(path, sizeof(path), "/sys/class/net/%s/flags", ifname);
+  return read_file(path, flags, sizeof(flags)) > 0 &&
          (strtoul(flags, NULL, 16) & IFF_UP);
 }
 
@@ -380,7 +380,7 @@ int ap_iface_create(const char *phy_iface) {
    * no record and does not touch it either. */
   int type = nl80211_iftype(AP_IFACE);
   if (type >= 0) {
-    if (type != NL80211_IFTYPE_AP || ap_iface_up()) {
+    if (type != NL80211_IFTYPE_AP || iface_up(AP_IFACE)) {
       vap_error("%s is not ours and is in use. If Android's own hotspot is "
                 "on, turn it off first.",
                 AP_IFACE);
@@ -397,8 +397,15 @@ int ap_iface_create(const char *phy_iface) {
   if (ret < 0) {
     /* What iw printed, which the app's log showed. */
     vap_log("command failed: %s (%d)", strerror(-ret), ret);
-    vap_error("Failed to create %s - chip/driver may not support AP mode.",
-              AP_IFACE);
+    /* With Wi-Fi off and Android's Wi-Fi scanning off too, the chip has no
+     * power and the driver takes no new interface. */
+    if (!iface_up(phy_iface))
+      vap_error("Failed to create %s: %s is down, the Wi-Fi chip is off. Turn "
+                "Wi-Fi on, or Wi-Fi scanning and Location, and start again.",
+                AP_IFACE, phy_iface);
+    else
+      vap_error("Failed to create %s - chip/driver may not support AP mode.",
+                AP_IFACE);
     return -1;
   }
   if (!if_nametoindex(AP_IFACE)) {

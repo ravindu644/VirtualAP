@@ -26,6 +26,17 @@ first, and falls back when that did not help. Details in [The radio](How-It-Work
 above, or turn its Wi-Fi off and share mobile data. With no Wi-Fi connection the channel is
 yours to choose.
 
+## The hotspot does not start with the phone's Wi-Fi off
+
+**Symptom.** `Failed to create ap0: wlan0 is down, the Wi-Fi chip is off.`
+
+**Cause.** VirtualAP does not power the Wi-Fi chip, Android does. With Wi-Fi off Android keeps
+the chip on only while **Wi-Fi scanning** is on, and that needs **Location**. Details in
+[The radio](How-It-Works.md#the-radio).
+
+**Fix.** In the phone's Settings, under **Location**, turn on **Location** and, in **Location
+services**, **Wi-Fi scanning**. Or turn Wi-Fi on. Then start the hotspot again.
+
 ## "hostapd failed to start", or the hotspot stops seconds after starting
 
 **Cause.** The Wi-Fi chip refused the band, channel or width. `hostapd`, the program that runs
