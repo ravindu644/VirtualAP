@@ -75,6 +75,11 @@ void wifi_mac(const char *ifname, char out[18]);
  * as aa:bb:.. in lower case. False for anything else, or all zeros. */
 bool mac_take(const char *s, char out[18]);
 
+/* SETSUSPENDMODE 0 for the driver behind phy_iface, as a DRIVER command to
+ * the supplicant, the way Android sends it at screen on. 0, or -errno when
+ * the supplicant is not there to take it (Wi-Fi off). */
+int wifi_awake(const char *phy_iface);
+
 /* channel.c: Band, channel and width policy: the only place a channel number
  * is compared. Most phone chips beacon only on the channel their own Wi-Fi
  * is on (same-channel concurrency), so the station's channel leads. */

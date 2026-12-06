@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.ScreenLockPortrait
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -83,6 +84,7 @@ import com.virtualap.app.ui.theme.rememberThemeState
 import com.virtualap.app.ui.viewmodel.APViewModel
 import com.virtualap.app.util.APManager
 import com.virtualap.app.util.ApClient
+import com.virtualap.app.util.Hotspot
 import com.virtualap.app.util.LocaleHelper
 import com.virtualap.app.util.PreferencesManager
 
@@ -329,6 +331,18 @@ private fun HotspotAccessGroup(vm: APViewModel, raised: Boolean) {
             summary = stringResource(R.string.start_at_boot_desc),
             checked = vm.startAtBoot,
             onCheckedChange = { enabled -> act { vm.updateStartAtBoot(enabled) } }
+        )
+        GroupDivider()
+        // In ap.conf with the main screen's settings, so a boot start has it too. The
+        // engine reads it at the start, so it is locked from then until the stop is over.
+        val locked = vm.status.running || vm.phase != Hotspot.Phase.IDLE
+        SwitchItem(
+            icon = Icons.Default.ScreenLockPortrait,
+            title = stringResource(R.string.wifi_awake_label),
+            summary = stringResource(if (locked) R.string.wifi_awake_running else R.string.wifi_awake_desc),
+            checked = vm.config.wifiAwake,
+            onCheckedChange = { vm.config = vm.config.copy(wifiAwake = it) },
+            enabled = !locked
         )
     }
 

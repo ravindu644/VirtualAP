@@ -105,6 +105,17 @@ or `hostapd` died, it sends the app's `HotspotBootReceiver` a broadcast with
 `cmd activity broadcast`, without waiting for it: nothing else reaches an app that is closed,
 and the receiver asks `status` and redraws the running notification.
 
+With `WIFI_AWAKE` on, in either mode, it also keeps the Wi-Fi driver out of suspend mode.
+Android puts the driver there at every screen off, and MediaTek's takes the AP's BSS in with
+the phone's own, where the firmware drops what clients multicast: Router Solicitations,
+DHCPv6, mDNS. A client that joins with the screen off then gets no IPv6 until it comes back
+on. So on every beat the monitor sends `DRIVER SETSUSPENDMODE 0` to the supplicant on the
+Wi-Fi interface, the way Android sends it at screen on, and the supplicant hands it to the
+vendor's own library. MediaTek's driver returns at once when it is already out of suspend
+mode. Broadcom's sets its power saving again on every one, and the phone's own Wi-Fi loses
+its screen-off power saving on any chip, which is why the setting is off by default. Nothing
+is put back at the stop: Android asks again at the next screen off.
+
 In managed mode it watches the veth instead and plugs a new one into the container when
 the container restarts. It exits when the AP is gone; `stop` kills it before anything else.
 

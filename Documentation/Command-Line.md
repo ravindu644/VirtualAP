@@ -79,6 +79,7 @@ prints as it happens and goes to `logs/ap.log`, which each start empties first.
 | `-m` | `GW_MAC` | empty, random | Managed mode: the MAC of the container's hotspot port. |
 | `-T` | `TTL_FIX` | `0` | `1` turns on the TTL fix. |
 | `-6` | `IPV6` | `1` | `0` turns off IPv6 for the clients. Routed mode only. |
+| `-a` | `WIFI_AWAKE` | `0` | `1` keeps the Wi-Fi driver out of its screen-off suspend mode while the hotspot runs. |
 
 A value holds up to 255 bytes and no line breaks. `start` refuses a missing SSID, a password of
 the wrong length, a gateway that is not an IPv4 address or ends in `.0` or `.255`, and a DNS entry

@@ -408,3 +408,9 @@ void wifi_mac(const char *ifname, char out[18]) {
       return;
   out[0] = '\0';
 }
+
+int wifi_awake(const char *phy_iface) {
+  char sock[128];
+  snprintf(sock, sizeof(sock), "%s/%s", WPA_CTRL_DIR, phy_iface);
+  return wpa_ctrl_send(sock, "DRIVER SETSUSPENDMODE 0");
+}
