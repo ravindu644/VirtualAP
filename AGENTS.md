@@ -152,10 +152,10 @@ is a bug, not a shortcut.
   the app streams into its log sheet with the `[WARN]` and `[ERROR]` tags it reads, and
   append a timestamped copy to `logs/ap.log`. The app never reads that file. A bare
   `printf` is invisible in the log, and anything on stderr is lost.
-- Programs are run by `core/proc` (`run_quiet`, `run_capture`, `run_shown`, `run_logged`,
-  `run_lines`), never `popen` or `system`: Android has no `/bin/sh`, and each child gets
-  `/dev/null` for stdin and a clean signal mask. Pid files go through its `pidfile_*`
-  functions, which signal only a process running the expected program.
+- Programs are run by `core/proc` (`run_quiet`, `run_detached`, `run_capture`, `run_shown`,
+  `run_logged`, `run_lines`), never `popen` or `system`: Android has no `/bin/sh`, and each
+  child gets `/dev/null` for stdin and a clean signal mask. Pid files go through its
+  `pidfile_*` functions, which signal only a process running the expected program.
 - The settings live in one table, `vap_keys` in `cli/options.c`: flag letter, `ap.conf`
   key, default, usage text. A new setting is a field in `struct vap_opts` and a row there,
   and a field in `APConfig`; parsing and the usage text follow. Every value goes through

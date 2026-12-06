@@ -176,7 +176,8 @@ Shell, root and the backend:
   module; `QrCodeGenerator.wifiPayload/encode` in
   `util/QrCodeGenerator.kt`, the only zxing caller.
 - `HotspotTileService`, `HotspotStopReceiver` and `HotspotBootReceiver`: the Quick Settings
-  toggle, the notification's Stop action, and the boot module's word that it started a hotspot.
+  toggle, the notification's Stop action, and the word of the boot module and the engine's
+  monitor that the hotspot started or changed.
   None hold state of their own.
 - `LocaleHelper.availableLanguages/currentLanguage/changeLanguage` in `util/LocaleHelper.kt`:
   the app's language, the only caller of `AppCompatDelegate.setApplicationLocales`.

@@ -100,6 +100,11 @@ without an event. Each look:
 - redoes IPv6, `dnsmasq`'s advertisement and the TTL fix with it, when the upstream's IPv6
   changed: a new prefix, another interface, IPv6 appearing or gone.
 
+Every 3 seconds, in either mode, it also counts the connected devices. When the count changed,
+or `hostapd` died, it sends the app's `HotspotBootReceiver` a broadcast with
+`cmd activity broadcast`, without waiting for it: nothing else reaches an app that is closed,
+and the receiver asks `status` and redraws the running notification.
+
 In managed mode it watches the veth instead and plugs a new one into the container when
 the container restarts. It exits when the AP is gone; `stop` kills it before anything else.
 
@@ -283,7 +288,8 @@ either does not. It does not wait for the network, since the hotspot follows an 
 later. The start reads `ap.conf`, which sits outside the app's encrypted storage, so the boot start
 does not need an unlock. The result shows as the module's description in the root
 manager. After a successful start it waits for the first unlock, before which the app cannot run,
-and sends `HotspotBootReceiver` a broadcast, which puts up the running notification.
+and sends `HotspotBootReceiver` a broadcast, which puts up the running notification. From then
+on [the monitor](#the-monitor) sends the same one.
 
 ## Building
 

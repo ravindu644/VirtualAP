@@ -184,8 +184,8 @@ the running one, and the tile shows **Starting…**, **Stopping…** or the netw
 valid network name and password saved yet, it says so and opens the app.
 
 While the hotspot runs, a notification shows its name and how many devices are connected, with
-**Stop Access Point** to turn it off. Tap it to open the app. The count updates whenever the app
-or the Quick Settings panel is open.
+**Stop Access Point** to turn it off. Tap it to open the app. The count follows the devices within
+a few seconds, with the app open or closed.
 
 ## Where the data is
 

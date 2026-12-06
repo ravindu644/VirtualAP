@@ -110,10 +110,13 @@ object Hotspot {
         }
     }
 
-    // ponytail: posted once per change, no process stays alive to watch hostapd.
-    // If it dies while nobody opens QS or the app, this stays up until the next
-    // refresh; Stop on a dead AP is harmless. Android 14 lets the user swipe it
-    // away, which only hides it. Promote to a foreground service if that bites.
+    // ponytail: posted once per change, no process of ours stays alive to watch
+    // hostapd. The engine's monitor does, and sends HotspotBootReceiver a
+    // broadcast when the count changes or hostapd dies. A hotspot that ends with
+    // the monitor (a stop from a terminal, the AP interface gone) still leaves
+    // this up until the next refresh; Stop on a dead AP is harmless. Android 14
+    // lets the user swipe it away, which only hides it. Promote to a foreground
+    // service if that, or a root manager that breaks the broadcast, ever bites.
     private fun syncNotification() {
         val nm = app.getSystemService(NotificationManager::class.java)
         if (!status.running) {
