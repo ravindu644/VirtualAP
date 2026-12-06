@@ -50,9 +50,9 @@ const struct vap_key vap_keys[] = {
      "private prefix when the kernel can, else the upstream's\n"
      "own /64 with an NDP proxy. Routed mode only.",
      0},
-    {'a', "WIFI_AWAKE", F(wifi_awake), "1", "<0|1>",
+    {'a', "WIFI_AWAKE", F(wifi_awake), "0", "<0|1>",
      "Keep the WiFi driver out of its screen-off suspend mode\n"
-     "while the AP runs (0=off, 1=on [default]): MediaTek's\n"
+     "while the AP runs (0=off [default], 1=on): MediaTek's\n"
      "drops what clients multicast there, Router Solicitations,\n"
      "DHCPv6 and mDNS among it.",
      0},

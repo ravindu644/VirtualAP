@@ -223,6 +223,27 @@ int nl80211_width(const char *ifname) {
   return width;
 }
 
+static void iftype_cb(const struct nlmsghdr *h, void *arg) {
+  struct rtattr *tb[NL80211_ATTR_MAX + 1];
+  genl_parse(tb, NL80211_ATTR_MAX, h);
+  if (tb[NL80211_ATTR_IFTYPE])
+    *(int *)arg = (int)nl_u32(tb[NL80211_ATTR_IFTYPE]);
+}
+
+int nl80211_iftype(const char *ifname) {
+  struct session s;
+  int ret = open_nl80211(&s);
+  if (ret < 0)
+    return ret;
+  struct nl_req r;
+  ret = req_for(&s, &r, NL80211_CMD_GET_INTERFACE, ifname);
+  int type = -EOPNOTSUPP;
+  if (ret == 0)
+    ret = nl_get(&s.nl, &r, iftype_cb, &type);
+  nl_close(&s.nl);
+  return ret < 0 ? ret : type;
+}
+
 int nl80211_add_ap(const char *phy_iface, const char *name) {
   struct session s;
   int ret = open_nl80211(&s);
@@ -388,20 +409,8 @@ void wifi_mac(const char *ifname, char out[18]) {
   out[0] = '\0';
 }
 
-int driver_awake(const char *wpa_sock) {
-  /* Android sends SETSUSPENDMODE this way, so it reaches every driver Android
-   * can put into suspend mode. The supplicant hands DRIVER commands to the
-   * vendor's own library, which packs them the way that driver reads them:
-   * the text inline for MediaTek's, behind a pointer for AOSP's and
-   * Broadcom's. As with DRIVER COUNTRY the answer never makes it back on
-   * Samsung's firmware, so all this knows is that the supplicant took it. */
-  return wpa_ctrl_send(wpa_sock, "DRIVER SETSUSPENDMODE 0") < 0 ? -1 : 0;
-}
-
 int wifi_awake(const char *phy_iface) {
   char sock[128];
-  if (snprintf(sock, sizeof(sock), "%s/%s", WPA_CTRL_DIR, phy_iface) >=
-      (int)sizeof(sock))
-    return -1;
-  return driver_awake(sock);
+  snprintf(sock, sizeof(sock), "%s/%s", WPA_CTRL_DIR, phy_iface);
+  return wpa_ctrl_send(sock, "DRIVER SETSUSPENDMODE 0");
 }

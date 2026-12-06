@@ -105,20 +105,19 @@ or `hostapd` died, it sends the app's `HotspotBootReceiver` a broadcast with
 `cmd activity broadcast`, without waiting for it: nothing else reaches an app that is closed,
 and the receiver asks `status` and redraws the running notification.
 
+With `WIFI_AWAKE` on, in either mode, it also keeps the Wi-Fi driver out of suspend mode.
+Android puts the driver there at every screen off, and MediaTek's takes the AP's BSS in with
+the phone's own, where the firmware drops what clients multicast: Router Solicitations,
+DHCPv6, mDNS. A client that joins with the screen off then gets no IPv6 until it comes back
+on. So on every beat the monitor sends `DRIVER SETSUSPENDMODE 0` to the supplicant on the
+Wi-Fi interface, the way Android sends it at screen on, and the supplicant hands it to the
+vendor's own library. MediaTek's driver returns at once when it is already out of suspend
+mode. Broadcom's sets its power saving again on every one, and the phone's own Wi-Fi loses
+its screen-off power saving on any chip, which is why the setting is off by default. Nothing
+is put back at the stop: Android asks again at the next screen off.
+
 In managed mode it watches the veth instead and plugs a new one into the container when
 the container restarts. It exits when the AP is gone; `stop` kills it before anything else.
-
-In both modes it also keeps the Wi-Fi driver out of suspend mode while the AP runs
-(`WIFI_AWAKE`, on by default). Android puts the driver into suspend mode at screen off,
-and MediaTek's puts the AP's BSS in with the phone's own, where the firmware drops what
-clients multicast: Router Solicitations, DHCPv6, mDNS. Clients joining with the screen off
-then get no IPv6 until it comes back on. Every 3 seconds the monitor sends
-`DRIVER SETSUSPENDMODE 0` to the supplicant on the Wi-Fi interface, the way Android sets
-suspend mode, so it reaches every driver Android can put there. The supplicant hands it to
-the vendor's own library, which packs it the way that driver reads it: MediaTek's takes the
-text inline, AOSP's and Broadcom's behind a pointer. A repeat is a no-op, Wi-Fi coming on
-after the start is covered by the next beat, and nothing is put back at the stop: Android
-asks again at the next screen off.
 
 ## Managed mode (`-K <container>`)
 
@@ -183,6 +182,15 @@ app greys the option out when the probe fails. These are the only rules still wr
 the `iptables` binary.
 
 ## The radio
+
+VirtualAP makes `ap0` itself and deletes it at the stop. On MediaTek phones outside
+Samsung's builds Android's own hotspot interface has that name. On some it is there
+whenever Wi-Fi is on, and the driver refuses to make another once it is deleted. So an
+`ap0` that already exists as an idle AP interface is borrowed: used as it is, and at the
+stop taken off the bridge, cleared of its addresses and brought down, not deleted. One that
+is up, which is Android's own hotspot running, or that is not an AP, makes the start refuse
+without touching it. `run/ap0.owner` records which it was, made or borrowed, with the boot
+it was written in, and neither a start nor a stop touches an `ap0` it has no record for.
 
 Most phone chips can only beacon on the channel the station is connected to, so the
 backend follows the station's channel when it fits the band. The station's channel comes
@@ -277,9 +285,10 @@ Everything is under `/data/local/virtualap`:
 - `run.state`: what the running AP needs torn down, the gateway, the upstream, the IPv6
   mode and interface and the sysctl values to restore. `status` keys "running" off it and
   the `hostapd` pid file; `stop` removes it before it exits.
-- `run/`: the pid files (`hostapd`, `dnsmasq`, the monitor), the generated `hostapd.conf`
-  and `dnsmasq.conf`, the leases, the IPv6 client list, `hostapd`'s control socket and the
-  lock that keeps two starts or stops from running at once.
+- `run/`: the pid files (`hostapd`, `dnsmasq`, the monitor), `ap0.owner`, which says whether
+  `ap0` was made or borrowed, the generated `hostapd.conf` and `dnsmasq.conf`, the leases,
+  the IPv6 client list, `hostapd`'s control socket and the lock that keeps two starts or
+  stops from running at once.
 - `logs/`: `ap.log`, a timestamped copy of every line the app showed and of what the
   monitor did, truncated on each start, plus `hostapd.log` and `dnsmasq.log`, because both
   daemons would otherwise take their failure reason with them, and `boot-module.log`, what the

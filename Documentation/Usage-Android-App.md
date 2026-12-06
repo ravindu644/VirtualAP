@@ -159,6 +159,10 @@ Logs** puts it on the clipboard for an issue report.
   the ones to keep, and the rest drop off at **Turn on**.
 - **Start access point at boot**: starts the saved hotspot when the phone boots, before you unlock
   it. It needs the boot module, which the app installs through your root manager.
+- **Keep Wi-Fi awake with screen off**: for phones where a device that joins while the screen is
+  off gets no IPv6 until you turn it on again, MediaTek ones mostly. It costs a little battery, and
+  it can be changed only while the hotspot is stopped. Why:
+  [The monitor](How-It-Works.md#the-monitor).
 
 **Add device** asks for a **MAC address** and a **Name (optional)**. The field takes only 0 to 9
 and a to f, and the colons add themselves. It refuses all zeros, the broadcast address and group

@@ -18,7 +18,7 @@ data class APConfig(
     val pmf: Boolean = false,        // Protected Management Frames (wpa2 only)
     val ttlFix: Boolean = false,     // forwarded packets leave with TTL 64
     val ipv6: Boolean = true,        // IPv6 for clients: NAT66, or the upstream's /64
-    val wifiAwake: Boolean = true,   // the WiFi driver kept out of screen-off suspend mode
+    val wifiAwake: Boolean = false,  // the Wi-Fi driver kept out of screen-off suspend mode
     val containerMode: Boolean = false,
     val containerName: String = "",
     val macMode: String = "random",  // random | persistent | static, managed mode only

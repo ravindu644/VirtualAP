@@ -41,6 +41,8 @@ int nl80211_sta_freq(const char *ifname);
 /* The width the radio actually runs ifname at, in MHz, 0 when the driver
  * does not say (Broadcom FullMAC often does not). */
 int nl80211_width(const char *ifname);
+/* The NL80211_IFTYPE_* of ifname, or -errno. */
+int nl80211_iftype(const char *ifname);
 /* `iw dev phy_iface interface add name type __ap`. 0 or -errno. */
 int nl80211_add_ap(const char *phy_iface, const char *name);
 /* `iw dev name del`. 0 or -errno (-ENODEV when it is not there). */
@@ -73,14 +75,9 @@ void wifi_mac(const char *ifname, char out[18]);
  * as aa:bb:.. in lower case. False for anything else, or all zeros. */
 bool mac_take(const char *s, char out[18]);
 
-/* driver.c: The suspend mode Android puts the Wi-Fi driver in at screen off,
- * taken back while the AP runs. */
-
-/* SETSUSPENDMODE 0 for the driver behind phy_iface, as a DRIVER command
- * through the supplicant on phy_iface, the way Android sends it. MediaTek's
- * puts the AP's BSS into suspend mode with the phone's own, where the firmware
- * drops what clients multicast: Router Solicitations, DHCPv6, mDNS. 0, or -1
- * when the supplicant is not there. */
+/* SETSUSPENDMODE 0 for the driver behind phy_iface, as a DRIVER command to
+ * the supplicant, the way Android sends it at screen on. 0, or -errno when
+ * the supplicant is not there to take it (Wi-Fi off). */
 int wifi_awake(const char *phy_iface);
 
 /* channel.c: Band, channel and width policy: the only place a channel number

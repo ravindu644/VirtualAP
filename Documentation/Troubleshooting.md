@@ -53,6 +53,18 @@ first one that comes up and logs `Upstream: <interface>`. With an interface pick
 **Upstream Interface**; it is listed only while the VPN is connected. In managed mode the
 container's upstream is set in Droidspaces.
 
+## Devices that join with the screen off get no IPv6
+
+**Symptom.** A device that connects while the phone's screen is off has IPv4 only, and gets its
+IPv6 address the moment you turn the screen on. Seen on MediaTek phones.
+
+**Cause.** At screen off Android puts the Wi-Fi driver into a power saving mode, and on these
+phones the hotspot is put there with it and stops hearing what a new device sends to ask for
+IPv6.
+
+**Fix.** Stop the hotspot, turn on **Keep Wi-Fi awake with screen off** in
+[Settings](Usage-Android-App.md#settings), and start it again.
+
 ## Managed mode: devices get an address but no internet
 
 **Symptom.** `OpenWrt is using nftables/fw4 - make sure 'vaplan0' sits in a masqueraded
