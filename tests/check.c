@@ -238,6 +238,19 @@ static void test_capture_limit(void) {
   CHECK(run_capture_within(quick, out, sizeof(out), 5000) == 0 &&
         !strcmp(out, "hello"));
   CHECK(run_capture(quick, out, sizeof(out)) == 0 && !strcmp(out, "hello"));
+  /* Detached runs and is not waited for: the file is not there when the call
+   * returns, and is a second later. */
+  char sh_bin[32], dir_path[128], script[192];
+  snprintf(sh_bin, sizeof(sh_bin), "%s/sh", dir);
+  tmp_path(dir_path, sizeof(dir_path));
+  CHECK(mkdtemp(dir_path) != NULL);
+  snprintf(script, sizeof(script), "sleep 1; rmdir %s", dir_path);
+  const char *const later[] = {sh_bin, "-c", script, NULL};
+  CHECK(run_detached(later) == 0);
+  CHECK(access(dir_path, F_OK) == 0);
+  for (int i = 0; i < 50 && access(dir_path, F_OK) == 0; i++)
+    usleep(100 * 1000);
+  CHECK(access(dir_path, F_OK) < 0);
 }
 
 int main(void) {
