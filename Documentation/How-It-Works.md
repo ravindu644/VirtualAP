@@ -317,8 +317,10 @@ phone is needed; built for the phone and run there as root, they also exercise t
 CI builds `hostapd` and `dnsmasq` for each arch on an ARM runner, cached on the
 `externals/` and `scripts/` trees. The APK job then fetches Droidspaces' published musl
 toolchains (checked against their sha256 and cached on their release URL), runs
-`make check` and `make aarch64 armhf` with warnings as errors, and builds the APK with
-JDK 17. A pushed `v*` tag that matches `VAP_VERSION` in `src/include/virtualap.h` publishes
+`make aarch64 armhf` with warnings as errors, then `make check` as root, and builds the APK
+with JDK 17. Root, because the runner refuses a plain user the user namespace, and the netlink
+tests would be skipped and still pass. A failed check fails the run, and so does a runner
+with no network namespace to give them. A pushed `v*` tag that matches `VAP_VERSION` in `src/include/virtualap.h` publishes
 a release with the APK, a `SHA256SUMS` file and a changelog of every commit since the
 previous tag; the tag must match it and the signing key must be present, or the run stops.
 CI runs no formatter and no linter.
