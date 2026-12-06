@@ -2,8 +2,8 @@
 
 VirtualAP creates a virtual AP interface, `ap0`, on the phone's Wi-Fi chip, runs `hostapd`
 on it, and then works in one of two modes. Everything below is done by `virtualap`, a
-static C binary running as root, built from `src/`; the app only calls its commands
-(`start`, `stop`, `status`, `clients`, `interfaces`, `caps`). It talks to the kernel directly over
+static C binary running as root, built from `src/`; the app only calls its commands, listed in
+the [command line reference](Command-Line.md). It talks to the kernel directly over
 netlink (rtnetlink for links, addresses, routes and rules; nl80211 for the radio) and over
 the raw `ip_tables` socket. It spawns `hostapd` and `dnsmasq`, `iptables` for the TTL fix
 only, and, in managed mode, `droidspaces` to find the container and run the OpenWrt setup
@@ -100,6 +100,11 @@ without an event. Each look:
 - redoes IPv6, `dnsmasq`'s advertisement and the TTL fix with it, when the upstream's IPv6
   changed: a new prefix, another interface, IPv6 appearing or gone.
 
+Every 3 seconds, in either mode, it also counts the connected devices. When the count changed,
+or `hostapd` died, it sends the app's `HotspotBootReceiver` a broadcast with
+`cmd activity broadcast`, without waiting for it: nothing else reaches an app that is closed,
+and the receiver asks `status` and redraws the running notification.
+
 In managed mode it watches the veth instead and plugs a new one into the container when
 the container restarts. It exits when the AP is gone; `stop` kills it before anything else.
 
@@ -170,8 +175,9 @@ still in the namespace it was plugged into.
 
 With `-T 1`, forwarded packets leave with TTL 64 (hop limit 64 for IPv6), so to the
 operator they look like the phone's own. The rules live in a mangle chain of their own,
-`vap_ttl`, matched on the clients' source subnet in `FORWARD`, which only sees forwarded
-packets after the kernel took its hop off. The backend probes for the kernel's TTL target
+`vap_ttl`, matched in `FORWARD` on the clients' source subnet, or in managed mode on
+Droidspaces' NAT subnets, since the container NATs the clients before the host sees them.
+`FORWARD` only sees forwarded packets after the kernel took its hop off. The backend probes for the kernel's TTL target
 (`CONFIG_NETFILTER_XT_TARGET_HL`) by adding the real rule in a chain nothing jumps to; the
 app greys the option out when the probe fails. These are the only rules still written by
 the `iptables` binary.
@@ -214,8 +220,7 @@ MediaTek's gen4m driver has no `dump_station`, so the client count comes from `h
 own station list over its control socket, bound to an abstract address since Android has
 no `/tmp`, with a one second timeout so a hung `hostapd` cannot stall `status`.
 
-`clients` walks that same list and prints `mac ip name` for each station that finished its
-handshake, `-` for what is not known. The count in `status` is the same walk, so a device
+`clients` walks that same list and prints each station that finished its handshake. The count in `status` is the same walk, so a device
 with the wrong password is in neither. The app asks
 only while its connected devices sheet is open, since managed mode spawns `droidspaces`, and
 that spawn has a five second limit because libsu runs one command at a time. The
@@ -233,12 +238,11 @@ other address for that MAC, and the table can give an address to a device with n
 only has a device that has sent something, and it marks a stale entry complete too, so a
 device can show an address it just left.
 
-`block <mac> [name]` adds a device to `/data/local/virtualap/blocklist`, and `unblock <mac>`
-takes it off; `blocked` prints `mac name` for each, `-` for no name. `allow`, `disallow` and
-`allowed` do the same for `allowlist`. `allow-only on` keeps out every device not on the
+The blocked devices are in `/data/local/virtualap/blocklist` and the allowed ones in
+`allowlist`, changed by the commands in the
+[command line reference](Command-Line.md). `allow-only on` keeps out every device not on the
 allowlist, drops any that are connected, and is refused while the list is empty; the last device
-off the list turns it off, since nobody could join otherwise. With no argument it prints `on` or
-`off`. That state is the file `allow_only`, beside the lists, because
+off the list turns it off, since nobody could join otherwise. That state is the file `allow_only`, beside the lists, because
 like them it changes one command at a time, hotspot on or off. A device is on one list only, and
 adding it to one takes it off the other, because `hostapd` checks the allowlist first and would
 let a device on both in.
@@ -252,12 +256,9 @@ drops the device if it is connected, and so does `ACCEPT_ACL DEL_MAC` once only 
 can join. A start rewrites the files first, logging and dropping any line it is not sure
 `hostapd` can read, and each holds about 400 devices.
 
-The app blocks from its devices sheet with no confirmation, because Unblock sits beside it, and
-keeps both lists in Settings, for when the hotspot is off. Its MAC field cannot hold anything
-but hex digits, and refuses what the engine refuses: all zeros and group addresses. Either list
-only holds that MAC. A device that changes its own gets past a block and falls off an allowed
-list, and phones use a random address for each network by default, so the one to enter is the
-one in the device's Wi-Fi details for this hotspot.
+The engine refuses an all-zeros or group address on either list, and the app's MAC field
+refuses the same. How the app shows the lists is in the
+[Android app guide](Usage-Android-App.md#devices).
 
 ## On the phone
 
@@ -286,7 +287,7 @@ Everything is under `/data/local/virtualap`:
 
 A pid file is only ever acted on when the process it names runs the expected program, so a
 pid reused after a reboot is never signalled. The app deploys `bin/` on first run and again
-whenever an APK ships different binaries: the build writes `PAYLOAD_VERSION`, a hash of
+whenever an APK ships different binaries or a different boot module: the build writes `PAYLOAD_VERSION`, a hash of
 each arch's binaries and the boot module, next to them, and the app compares it with the one
 it last deployed.
 
@@ -299,7 +300,8 @@ either does not. It does not wait for the network, since the hotspot follows an 
 later. The start reads `ap.conf`, which sits outside the app's encrypted storage, so the boot start
 does not need an unlock. The result shows as the module's description in the root
 manager. After a successful start it waits for the first unlock, before which the app cannot run,
-and sends `HotspotBootReceiver` a broadcast, which puts up the running notification.
+and sends `HotspotBootReceiver` a broadcast, which puts up the running notification. From then
+on [the monitor](#the-monitor) sends the same one.
 
 ## Building
 
@@ -327,8 +329,10 @@ phone is needed; built for the phone and run there as root, they also exercise t
 CI builds `hostapd` and `dnsmasq` for each arch on an ARM runner, cached on the
 `externals/` and `scripts/` trees. The APK job then fetches Droidspaces' published musl
 toolchains (checked against their sha256 and cached on their release URL), runs
-`make check` and `make aarch64 armhf` with warnings as errors, and builds the APK with
-JDK 17. A pushed `v*` tag that matches `VAP_VERSION` in `src/include/virtualap.h` publishes
+`make aarch64 armhf` with warnings as errors, then `make check` as root, and builds the APK
+with JDK 17. Root, because the runner refuses a plain user the user namespace, and the netlink
+tests would be skipped and still pass. A failed check fails the run, and so does a runner
+with no network namespace to give them. A pushed `v*` tag that matches `VAP_VERSION` in `src/include/virtualap.h` publishes
 a release with the APK, a `SHA256SUMS` file and a changelog of every commit since the
 previous tag; the tag must match it and the signing key must be present, or the run stops.
 CI runs no formatter and no linter.

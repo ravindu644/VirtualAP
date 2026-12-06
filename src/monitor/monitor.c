@@ -29,8 +29,11 @@
 #define DEBOUNCE_MS 200
 #define DEBOUNCE_MAX_MS 1000
 /* A look every 3 s regardless: netd rewrites iptables without a netlink
- * event, and the shared /64's clients are pinged on the same beat. */
+ * event, and the shared /64's clients are pinged and the connected devices
+ * counted on the same beat. */
 #define BEAT_MS 3000
+/* The app's receiver, the one the boot module's service.sh names too. */
+#define APP_RECEIVER "com.virtualap.app/.HotspotBootReceiver"
 /* Known IPv6 clients are re-installed and pruned every 20 beats. */
 #define REFRESH_BEATS 20
 /* -a: on every beat, not once, since Android puts the driver back into
@@ -125,6 +128,31 @@ static void watch_container(const struct vap_opts *o) {
     wait = misses < 20 ? ++misses : 20;
   else
     misses = 0;
+}
+
+/* What the app's notification shows changed: a device joined or left, or
+ * hostapd died. Only a broadcast reaches an app that is closed, and its
+ * receiver asks status itself, so this carries nothing. cmd is what am runs,
+ * without the shell. Detached, because it returns when the receiver is done,
+ * which is a cold start of the app away. Where the root manager breaks cmd,
+ * the count waits for the app to be opened, as it did before this.
+ * ponytail: a hostapd that is alive and not answering holds each beat for the
+ * control socket's second; count from its events if that ever shows. */
+static void tell_app(void) {
+  static int last;
+  int n = pidfile_ours(HOSTAPD_PID, "hostapd") > 0 ? hostapd_clients() : -1;
+  if (n == last)
+    return;
+  const char *const argv[] = {"/system/bin/cmd",
+                              "activity",
+                              "broadcast",
+                              "--include-stopped-packages",
+                              "-n",
+                              APP_RECEIVER,
+                              NULL};
+  /* One that could not be sent is tried again on the next beat. */
+  if (run_detached(argv) == 0)
+    last = n;
 }
 
 static void run(const struct vap_opts *o, struct routed *r, int ev, int sig,
