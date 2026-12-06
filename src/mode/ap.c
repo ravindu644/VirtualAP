@@ -4,7 +4,6 @@
 #include "mode/mode.h"
 
 #include <ctype.h>
-#include <errno.h>
 #include <limits.h>
 #include <linux/nl80211.h>
 #include <net/if.h>
@@ -315,43 +314,55 @@ void arp_find(const char *arp, const char *mac, const char *gw, char ip[16]) {
     strcpy(ip, other);
 }
 
-bool ap_iface_borrowable(int iftype, int up) {
-  return iftype == NL80211_IFTYPE_AP && up == 0;
+static bool ap_iface_up(void) {
+  char flags[16];
+  return read_file("/sys/class/net/" AP_IFACE "/flags", flags, sizeof(flags)) >
+             0 &&
+         (strtoul(flags, NULL, 16) & IFF_UP);
 }
 
-static void borrowed_marker(FILE *f, const void *arg) {
-  (void)arg;
-  fputs("1\n", f);
+#define BOOT_ID "/proc/sys/kernel/random/boot_id"
+
+static void owner_body(FILE *f, const void *arg) { fputs(arg, f); }
+
+/* The record of how this engine came by ap0, so the teardown undoes exactly
+ * that: 'm' for one it made, 'b' for Android's own, borrowed. The boot id is
+ * in it because run/ outlives a reboot and what the record says does not. */
+static int ap_own(char how) {
+  char boot[48], rec[64];
+  if (read_file(BOOT_ID, boot, sizeof(boot)) <= 0)
+    return -1;
+  snprintf(rec, sizeof(rec), "%c%s", how, boot);
+  return write_atomic(VAP_AP_OWNER, 0600, owner_body, rec);
 }
 
-int ap_iface_mark_borrowed(const char *path) {
-  return write_atomic(path, 0600, borrowed_marker, NULL);
-}
-
-int ap_iface_release_borrowed(struct nl *nl, const char *ifname) {
-  int master = link_set_master(nl, ifname, NULL);
-  int flush = addr_flush(nl, ifname, AF_UNSPEC, false);
-  int down = link_set_up(nl, ifname, false);
-  return master < 0 ? master : flush < 0 ? flush : down;
+/* 'm', 'b', or 0 when there is no record from this boot: ap0 is then not
+ * ours, and nothing here touches it. */
+static char ap_owner(void) {
+  char boot[48], rec[64];
+  if (read_file(VAP_AP_OWNER, rec, sizeof(rec)) < 2 ||
+      read_file(BOOT_ID, boot, sizeof(boot)) <= 0 || strcmp(rec + 1, boot))
+    return 0;
+  return rec[0];
 }
 
 void ap_iface_del(void) {
-  if (access(VAP_AP_BORROWED, F_OK) == 0) {
-    struct nl nl;
+  char owner = ap_owner();
+  unlink(VAP_AP_OWNER);
+  struct nl nl = {-1, 0};
+  if (owner == 'b') {
+    /* Given back as it was found: off the bridge, without our addresses,
+     * down, and still there. */
     if (nl_open(&nl) == 0) {
-      int reset = ap_iface_release_borrowed(&nl, AP_IFACE);
+      link_set_master(&nl, AP_IFACE, NULL);
+      addr_flush(&nl, AP_IFACE, AF_UNSPEC, false);
+      link_set_up(&nl, AP_IFACE, false);
       nl_close(&nl);
-      if (reset < 0)
-        vap_warn("Could not fully reset borrowed %s; leaving it present.",
-                 AP_IFACE);
-    } else {
-      vap_warn("Could not reset borrowed %s; leaving it present.", AP_IFACE);
     }
     return;
   }
-  if (nl80211_del(AP_IFACE) == 0)
+  if (owner != 'm' || nl80211_del(AP_IFACE) == 0)
     return;
-  struct nl nl;
   if (nl_open(&nl) == 0) {
     link_del(&nl, AP_IFACE);
     nl_close(&nl);
@@ -360,35 +371,28 @@ void ap_iface_del(void) {
 
 int ap_iface_create(const char *phy_iface) {
   vap_log("Creating virtual AP interface '%s' on %s...", AP_IFACE, phy_iface);
+  /* A stale one of ours goes, by its record. */
+  ap_iface_del();
+  /* One that is still there is not ours. MediaTek's driver gives Android's
+   * hotspot interface this name outside Samsung's builds, and on some phones
+   * refuses to make another once it is deleted, so an idle one is used as it
+   * is. In use, or not an AP, it is left alone: the caller's rollback finds
+   * no record and does not touch it either. */
   int type = nl80211_iftype(AP_IFACE);
   if (type >= 0) {
-    int up = link_is_up(AP_IFACE);
-    if (up < 0) {
-      vap_error("Cannot inspect existing %s state: %s", AP_IFACE,
-                strerror(-up));
+    if (type != NL80211_IFTYPE_AP || ap_iface_up()) {
+      vap_error("%s is not ours and is in use. If Android's own hotspot is "
+                "on, turn it off first.",
+                AP_IFACE);
       return -1;
     }
-    if (!ap_iface_borrowable(type, up)) {
-      if (type != NL80211_IFTYPE_AP)
-        vap_error("Existing %s is not an AP interface; refusing to replace it.",
-                  AP_IFACE);
-      else
-        vap_error("Existing %s is active; stop Android's hotspot first.",
-                  AP_IFACE);
+    if (ap_own('b') < 0) {
+      vap_error("Cannot write %s", VAP_AP_OWNER);
       return -1;
     }
-    if (ap_iface_mark_borrowed(VAP_AP_BORROWED) < 0) {
-      vap_error("Cannot record ownership of existing %s.", AP_IFACE);
-      return -1;
-    }
-    vap_log("Using existing idle AP interface '%s'.", AP_IFACE);
+    vap_log("Using the %s Android already made.", AP_IFACE);
     return 0;
   }
-  if (type != -ENODEV) {
-    vap_error("Cannot inspect existing %s: %s", AP_IFACE, strerror(-type));
-    return -1;
-  }
-  unlink(VAP_AP_BORROWED);
   int ret = nl80211_add_ap(phy_iface, AP_IFACE);
   if (ret < 0) {
     /* What iw printed, which the app's log showed. */
@@ -399,6 +403,12 @@ int ap_iface_create(const char *phy_iface) {
   }
   if (!if_nametoindex(AP_IFACE)) {
     vap_error("%s was not created successfully", AP_IFACE);
+    return -1;
+  }
+  /* Only now: a failed create must leave no record to delete by. */
+  if (ap_own('m') < 0) {
+    vap_error("Cannot write %s", VAP_AP_OWNER);
+    nl80211_del(AP_IFACE);
     return -1;
   }
   return 0;
