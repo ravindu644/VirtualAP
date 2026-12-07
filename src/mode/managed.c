@@ -432,6 +432,9 @@ int managed_replug(const struct vap_opts *o, pid_t pid) {
   /* Without -m the new port has a new random MAC; status shows the real one. */
   struct state st;
   if (state_load(VAP_STATE, &st)) {
+    char pid_text[24];
+    snprintf(pid_text, sizeof(pid_text), "%d", (int)pid);
+    state_set(&st, "container_pid", pid_text);
     state_set(&st, "gw_mac", mac);
     state_save(VAP_STATE, &st);
   }
@@ -476,11 +479,19 @@ static int wire(const struct vap_opts *o, pid_t pid, const struct subnet *net,
   struct state st = {0};
   state_set(&st, "mode", "bridged");
   state_set(&st, "container", o->container);
+  /* For status's client count: the container's ARP table is the LAN's,
+   * without asking Droidspaces again. */
+  char pid_text[24];
+  snprintf(pid_text, sizeof(pid_text), "%d", (int)pid);
+  state_set(&st, "container_pid", pid_text);
   state_set(&st, "bridge", VAP_BRIDGE);
   /* Read back rather than assumed, so status shows a random one too. */
   state_set(&st, "gw_mac", mac);
   if (ap_state_save(&st, o, p, net) < 0)
     goto out;
+  if (usb_tether_wanted(o) && usb_tether_start(o, &nl, VAP_BRIDGE, &st) < 0)
+    vap_warn("USB tethering is enabled but did not come up; the hotspot "
+             "continues without it.");
   vap_log("Managed network wiring completed.");
   ret = 0;
 out:
@@ -538,6 +549,7 @@ void managed_teardown(const char *container) {
   vap_log("Tearing down managed (bridged) AP...");
   ap_daemons_stop();
   ttl_clear();
+  usb_tether_stop();
   ap_iface_del();
   struct nl nl;
   if (nl_open(&nl) == 0) {
