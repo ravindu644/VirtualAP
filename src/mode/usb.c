@@ -12,11 +12,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "cli/cli.h"
 #include "core/core.h"
 #include "net/net.h"
+#include "radio/radio.h"
 #include "virtualap.h"
 
 /* Android's one gadget. The config and function names in it are the USB
@@ -28,13 +30,28 @@
 #define LINK_MAX 32
 #define USB_PATH 1024
 
-/* The NCM function and the interface it creates. Android creates ncm.gs9
- * with ifname ncm0 for its own USB tethering; reusing it keeps one USB
- * network on the host, not a second one next to Android's. */
-struct ncm {
+/* The f_ether network function and the interface it creates. Android creates
+ * ncm.gs9 with ifname ncm0 for its own USB tethering; reusing it keeps one USB
+ * network on the host, not a second one next to Android's. Samsung's 4.x
+ * f_ncm only survives the instance its HAL made, so ncm_unsafe() picks RNDIS,
+ * which Android's own tethering uses there. */
+struct netfn {
+  bool rndis;
   char func[64];
   char ifname[IF_NAMESIZE];
 };
+
+static const char *net_name(bool rndis) { return rndis ? "rndis" : "ncm"; }
+static const char *net_prefix(bool rndis) { return rndis ? "rndis." : "ncm."; }
+
+/* The f_ncm patch in USB-Arsenal's kernel-patches adds ncm_instances; without
+ * it Samsung's extras destroy the shared android0 on a second instance and
+ * its rx path frees an skb it still queues. Asked by looking, never by
+ * probing: probing is what panics. */
+static bool ncm_unsafe(void) {
+  return access("/sys/class/android_usb/android0/terminal_version", F_OK) == 0 &&
+         access("/sys/class/android_usb/android0/ncm_instances", F_OK) != 0;
+}
 
 static void trim(char *s) {
   size_t n = strlen(s);
@@ -112,31 +129,35 @@ static int find_config(char out[NAME_MAX + 1]) {
   return 0;
 }
 
-/* The NCM function, preferring one with a concrete ifname, then Android's
- * own ncm%d (ncm.gs9), then its usb%d fallback. The format resolves when the
- * function is linked, so the actual name is read back then. */
-static int find_ncm(struct ncm *out) {
+/* The function of this kind, preferring one with a concrete ifname, then
+ * Android's own ncm%d (ncm.gs9), then its usb%d fallback. The format resolves
+ * when the function is linked, so the actual name is read back then. */
+static int find_net(bool rndis, struct netfn *out) {
+  const char *prefix = net_prefix(rndis), *name = net_name(rndis);
+  size_t plen = strlen(prefix);
   DIR *d = opendir(GADGET_FUNCS);
   char best[64] = "";
   int best_rank = 0;
   if (d) {
     struct dirent *e;
     while ((e = readdir(d))) {
-      if (strncmp(e->d_name, "ncm.", 4) ||
+      if (strncmp(e->d_name, prefix, plen) ||
           strlen(e->d_name) >= sizeof(out->func))
         continue;
       char path[USB_PATH], ifname[IF_NAMESIZE];
       snprintf(path, sizeof(path), "%s/%s/ifname", GADGET_FUNCS, e->d_name);
       if (read_str(path, ifname, sizeof(ifname)) < 0)
         continue;
-      int rank = concrete(ifname)             ? 3
-                 : !strncmp(ifname, "ncm", 3) ? 2
-                 : !strncmp(ifname, "usb", 3) ? 1
-                                              : 0;
+      /* Any instance of this kind beats creating another one, even when an
+       * old kernel has not named its netdev yet. */
+      int rank = concrete(ifname)                       ? 3
+                 : !strncmp(ifname, name, strlen(name)) ? 2
+                                                        : 1;
       if (rank > best_rank) {
         best_rank = rank;
         memcpy(best, e->d_name, strlen(e->d_name) + 1);
         if (concrete(ifname)) {
+          out->rndis = rndis;
           memcpy(out->func, e->d_name, strlen(e->d_name) + 1);
           memcpy(out->ifname, ifname, strlen(ifname) + 1);
           closedir(d);
@@ -147,33 +168,65 @@ static int find_ncm(struct ncm *out) {
     closedir(d);
   }
   if (best_rank) {
+    out->rndis = rndis;
     memcpy(out->func, best, strlen(best) + 1);
     out->ifname[0] = '\0';
     return 0;
   }
 
-  /* No native NCM function. Make one with the format Android's own uses;
-   * the kernel picks ncm0 or the next free ncmN when it is linked. */
+  /* No function of this kind. Make one with the format Android's own uses;
+   * the kernel picks ncm0, rndis0 or usbN when it is linked. */
   char path[USB_PATH * 2], ifname_path[USB_PATH * 4];
-  snprintf(path, sizeof(path), "%s/ncm.vap", GADGET_FUNCS);
+  snprintf(path, sizeof(path), "%s/%s.vap", GADGET_FUNCS, name);
   bool created = mkdir(path, 0777) == 0;
   if (!created && errno != EEXIST) {
-    vap_warn("Cannot create a USB NCM function: %s.", strerror(errno));
+    vap_warn("Cannot create a USB %s function: %s.", name, strerror(errno));
     return -1;
   }
-  snprintf(ifname_path, sizeof(ifname_path), "%s/ifname", path);
-  if (read_str(ifname_path, out->ifname, sizeof(out->ifname)) < 0 ||
-      !concrete(out->ifname)) {
-    if (write_file(ifname_path, "ncm%d\n") < 0) {
-      vap_warn("Cannot name the USB NCM interface: %s.", strerror(errno));
-      if (created)
-        rmdir(path);
-      return -1;
+  out->rndis = rndis;
+  out->ifname[0] = '\0';
+  snprintf(out->func, sizeof(out->func), "%s.vap", name);
+  /* RNDIS has one fixed name; NCM's format is what Android's own uses. */
+  if (!rndis) {
+    snprintf(ifname_path, sizeof(ifname_path), "%s/ifname", path);
+    if (read_str(ifname_path, out->ifname, sizeof(out->ifname)) < 0 ||
+        !concrete(out->ifname)) {
+      if (write_file(ifname_path, "ncm%d\n") < 0) {
+        vap_warn("Cannot name the USB NCM interface: %s.", strerror(errno));
+        if (created)
+          rmdir(path);
+        return -1;
+      }
+      out->ifname[0] = '\0';
     }
-    out->ifname[0] = '\0';
   }
-  snprintf(out->func, sizeof(out->func), "ncm.vap");
   return 0;
+}
+
+/* Whether the kernel can create a function of this kind. A throwaway
+ * instance, removed at once, so caps leaves nothing behind. */
+static bool probe_net(bool rndis) {
+  char dir[USB_PATH * 2];
+  snprintf(dir, sizeof(dir), "%s/%s.vap_probe", GADGET_FUNCS,
+           net_name(rndis));
+  if (mkdir(dir, 0777) < 0 && errno != EEXIST)
+    return false;
+  rmdir(dir);
+  return true;
+}
+
+/* NCM, unless this kernel's f_ncm is Samsung's unsafe variant; RNDIS is also
+ * the answer when the kernel has only the other of the two. */
+static int pick_net(struct netfn *out) {
+  if (ncm_unsafe()) {
+    if (find_net(true, out) == 0)
+      return 0;
+    vap_warn("This Samsung kernel needs RNDIS, and it has no RNDIS function.");
+    return -1;
+  }
+  if (find_net(false, out) == 0)
+    return 0;
+  return find_net(true, out);
 }
 
 /* The config link to func, if one is there, or the lowest free functionN. */
@@ -227,7 +280,7 @@ static int read_func_ifname(const char *func, char out[IF_NAMESIZE]) {
   return 0;
 }
 
-/* A linked NCM function's netdev. The orphan of a previous unlink can be
+/* A linked f_ether function's netdev. The orphan of a previous unlink can be
  * down with no carrier, so only a carrier counts. */
 static int scan_usb_iface(char out[IF_NAMESIZE]) {
   DIR *d = opendir("/sys/class/net");
@@ -235,7 +288,8 @@ static int scan_usb_iface(char out[IF_NAMESIZE]) {
     return 0;
   struct dirent *e;
   while ((e = readdir(d))) {
-    if (strncmp(e->d_name, "ncm", 3) && strncmp(e->d_name, "usb", 3))
+    if (strncmp(e->d_name, "ncm", 3) && strncmp(e->d_name, "usb", 3) &&
+        strncmp(e->d_name, "rndis", 5))
       continue;
     if (strlen(e->d_name) >= IF_NAMESIZE)
       continue;
@@ -300,7 +354,11 @@ static int udc_name(char out[64]) {
   int ret = -1;
   struct dirent *e;
   while ((e = readdir(d))) {
-    if (e->d_name[0] == '.' || strlen(e->d_name) >= 64)
+    /* GKI builds dummy_hcd in, so dummy_udc.0 sits beside the real
+     * controller and reaches no host. Binding it hides the port from the USB
+     * HAL; wait for a controller that can be seen instead. */
+    if (e->d_name[0] == '.' || strlen(e->d_name) >= 64 ||
+        !strncmp(e->d_name, "dummy_udc.", 10))
       continue;
     memcpy(out, e->d_name, strlen(e->d_name) + 1);
     ret = 0;
@@ -375,8 +433,8 @@ static int add_link(const char *config, const char *func, const char *link) {
   return ret;
 }
 
-/* The reverse. The ncm.vap function itself stays, so the next start does not
- * have to create it, but its netdev goes with the unlink. */
+/* The reverse. Our function itself stays, so the next start does not have to
+ * create it, but its netdev goes with the unlink. */
 static void del_link(const char *config, const char *link) {
   char path[PATH_MAX], udc[64];
   snprintf(path, sizeof(path), "%s/%s/%s", GADGET_CONFIGS, config, link);
@@ -395,22 +453,56 @@ static void del_link(const char *config, const char *link) {
     set_udc(udc);
 }
 
+/* The host keys its network identity on the adapter's MACs, and the kernel
+ * picks new random ones at every bind, so Windows adds an adapter per plug.
+ * Derive a stable pair from the Wi-Fi's factory MAC, as USB-Arsenal does. A
+ * function Android already linked answers EBUSY; the next rebind takes it. */
+static void set_macs(const struct vap_opts *o, const struct netfn *net) {
+  char seed[18], path[USB_PATH * 2], mac[18];
+  unsigned char c, d, e, f;
+  wifi_mac(o->phy_iface, seed);
+  if (!mac_take(seed, seed) ||
+      sscanf(seed, "%*2x:%*2x:%2hhx:%2hhx:%2hhx:%2hhx", &c, &d, &e, &f) != 4)
+    return;
+  snprintf(path, sizeof(path), "%s/%s/dev_addr", GADGET_FUNCS, net->func);
+  snprintf(mac, sizeof(mac), "02:55:%02hhx:%02hhx:%02hhx:%02hhx", c, d, e, f);
+  write_file(path, mac);
+  snprintf(path, sizeof(path), "%s/%s/host_addr", GADGET_FUNCS, net->func);
+  snprintf(mac, sizeof(mac), "02:48:%02hhx:%02hhx:%02hhx:%02hhx", c, d, e, f);
+  write_file(path, mac);
+}
+
+/* A fresh slave answers the first master or up with a transient EPERM on
+ * Android; the bridge's ports get six tries 300 ms apart for the same
+ * reason. */
+static int usb_plug(struct nl *nl, const char *ifname, const char *master) {
+  struct timespec wait = {0, 300 * 1000 * 1000};
+  int ret = 0;
+  for (int i = 0; i < 6; i++) {
+    ret = link_set_up(nl, ifname, true);
+    if (ret == 0 && master)
+      ret = link_set_master(nl, ifname, master);
+    if (ret == 0)
+      return 0;
+    nanosleep(&wait, NULL);
+  }
+  return ret;
+}
+
 bool usb_tether_wanted(const struct vap_opts *o) {
   return o && !strcmp(o->usb_tether, "1");
 }
 
-/* What the app greys the switch out on: a gadget, a config, and an NCM
- * function the kernel can back. A function can be created when the module is
- * loaded even if Android has not asked for one yet. */
+/* What the app greys the switch out on: a gadget, a config, and a network
+ * function the kernel can back. Probed with a throwaway instance, so caps
+ * leaves no function behind. */
 bool usb_tether_supported(void) {
   char config[NAME_MAX + 1];
   if (access(GADGET_UDC, F_OK) < 0 || find_config(config) < 0)
     return false;
-  /* Asking for the function is also how a kernel that has NCM but has not
-   * been asked for it yet is told apart from one without configfs NCM. The
-   * function is harmless until a config links it. */
-  struct ncm ncm;
-  return find_ncm(&ncm) == 0;
+  if (!ncm_unsafe() && probe_net(false))
+    return true;
+  return probe_net(true);
 }
 
 /* Put the USB port on bridge. st is the run.state being written; the keys it
@@ -431,12 +523,13 @@ int usb_tether_start(const struct vap_opts *o, struct nl *nl,
     vap_warn("USB tethering: no USB configuration to attach to.");
     return -1;
   }
-  struct ncm ncm;
-  if (find_ncm(&ncm) < 0)
+  struct netfn net;
+  if (pick_net(&net) < 0)
     return -1;
+  set_macs(o, &net);
   char link[LINK_MAX];
   bool linked;
-  if (find_link(config, ncm.func, link, &linked) < 0) {
+  if (find_link(config, net.func, link, &linked) < 0) {
     vap_warn("USB tethering: no free function slot in the USB configuration.");
     return -1;
   }
@@ -445,14 +538,14 @@ int usb_tether_start(const struct vap_opts *o, struct nl *nl,
   bool owned = !linked || was_owned;
   state_set(st, "usb_config", config);
   state_set(st, "usb_link", link);
-  state_set(st, "usb_func", ncm.func);
+  state_set(st, "usb_func", net.func);
   state_set(st, "usb_iface", "");
   state_set(st, "usb_owned", owned ? "1" : "0");
   state_set(st, "usb_pending", "1");
   state_save(VAP_STATE, st);
-  if (!linked && add_link(config, ncm.func, link) < 0) {
+  if (!linked && add_link(config, net.func, link) < 0) {
     vap_warn("USB tethering: could not link %s into the USB configuration.",
-             ncm.func);
+             net.func);
     return -1;
   }
 
@@ -468,23 +561,25 @@ int usb_tether_start(const struct vap_opts *o, struct nl *nl,
     vap_log("USB tethering: waiting for the USB port to be connected.");
     return 0;
   }
-  int idx = wait_usb_iface(ncm.func, ncm.ifname);
+  int idx = wait_usb_iface(net.func, net.ifname);
   if (!idx) {
-    vap_warn("USB tethering: the NCM interface did not appear.");
+    vap_warn("USB tethering: the %s interface did not appear.",
+             net.rndis ? "RNDIS" : "NCM");
     return -1;
   }
   /* Android's stopTethering rebinds the gadget and can leave our function
    * linked but inactive, so give it one more bind. No carrier only means no
    * host is plugged in: the port still belongs on the bridge for when one is. */
-  if (!carrier_up(ncm.ifname)) {
+  if (!carrier_up(net.ifname)) {
     rebind_udc();
-    idx = wait_usb_iface(ncm.func, ncm.ifname);
+    idx = wait_usb_iface(net.func, net.ifname);
     if (!idx) {
-      vap_warn("USB tethering: the NCM interface did not reappear.");
+      vap_warn("USB tethering: the %s interface did not reappear.",
+               net.rndis ? "RNDIS" : "NCM");
       return -1;
     }
-    if (!carrier_up(ncm.ifname))
-      vap_log("USB tethering: waiting for a USB host on %s.", ncm.ifname);
+    if (!carrier_up(net.ifname))
+      vap_log("USB tethering: waiting for a USB host on %s.", net.ifname);
   }
 
   struct addr_info addrs[8];
@@ -494,11 +589,13 @@ int usb_tether_start(const struct vap_opts *o, struct nl *nl,
   if (linked && !was_owned && !had_ip)
     owned = true;
   state_set(st, "usb_owned", owned ? "1" : "0");
-  addr_flush(nl, ncm.ifname, AF_INET, false);
-  addr_flush(nl, ncm.ifname, AF_INET6, true);
-  if (link_set_up(nl, ncm.ifname, true) < 0 ||
-      link_set_master(nl, ncm.ifname, bridge) < 0) {
-    vap_warn("USB tethering: could not put %s on %s.", ncm.ifname, bridge);
+  /* Android leaves accept_ra at 2: a port with no address would take one,
+   * and a default route, from the container's own RAs. */
+  conf6_set(net.ifname, "disable_ipv6", "1");
+  addr_flush(nl, net.ifname, AF_INET, false);
+  addr_flush(nl, net.ifname, AF_INET6, true);
+  if (usb_plug(nl, net.ifname, bridge) < 0) {
+    vap_warn("USB tethering: could not put %s on %s.", net.ifname, bridge);
     if (owned)
       del_link(config, link);
     return -1;
@@ -507,10 +604,11 @@ int usb_tether_start(const struct vap_opts *o, struct nl *nl,
     vap_warn("Android USB tethering is on. Turn it off so the container "
              "serves the USB client.");
   state_set(st, "usb_native", had_ip ? "1" : "0");
-  state_set(st, "usb_iface", ncm.ifname);
+  state_set(st, "usb_iface", net.ifname);
   state_set(st, "usb_pending", "0");
   state_save(VAP_STATE, st);
-  vap_log("USB tethering on %s (%s).", ncm.ifname, bridge);
+  vap_log("USB tethering on %s (%s, %s).", net.ifname, bridge,
+          net.rndis ? "RNDIS" : "NCM");
   return 0;
 }
 
@@ -550,7 +648,6 @@ void usb_tether_ensure(const struct vap_opts *o) {
   struct nl nl;
   if (nl_open(&nl) < 0)
     return;
-  link_set_up(&nl, iface, true);
   /* Android's tethering service can put its own address back while the
    * native switch is on; the container's DHCP only works without it. The
    * app reads usb_native and stops the native service by root. */
@@ -562,9 +659,10 @@ void usb_tether_ensure(const struct vap_opts *o) {
     state_set(&st, "usb_native", native ? "1" : "0");
     state_save(VAP_STATE, &st);
   }
+  conf6_set(iface, "disable_ipv6", "1");
   addr_flush(&nl, iface, AF_INET, false);
   addr_flush(&nl, iface, AF_INET6, true);
-  link_set_master(&nl, iface, VAP_BRIDGE);
+  usb_plug(&nl, iface, VAP_BRIDGE);
   nl_close(&nl);
 }
 
