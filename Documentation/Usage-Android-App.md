@@ -68,6 +68,11 @@ clients never connect or get no address. If that happens, go back to **WPA2-Pers
   interface that is down stays in the list, and the hotspot uses it when it comes back.
 - **Container**: the running container that becomes the hotspot's router. A saved container that
   is not running stays picked, and the start says so in the log.
+- **USB tethering**: with **Container** picked, puts the phone's USB port on the same LAN, so a
+  computer connected by USB gets its address from the container like a Wi-Fi client. VirtualAP
+  also stops Android's own USB tethering at start and while it runs, using root. Grey, with
+  **Not supported by this USB setup**, when the phone's USB gadget cannot carry an NCM interface.
+  [Managed mode](How-It-Works.md#managed-mode--k-container) has the mechanism.
 
 | Upstream | What you get | Use it for |
 |---|---|---|

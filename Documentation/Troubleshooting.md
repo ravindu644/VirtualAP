@@ -100,6 +100,26 @@ on Samsung's Broadcom firmware, and older devices may not join at all. Set **Sec
 **WPA2-Personal**. If an older device still cannot connect, turn **Protected Management
 Frames** off.
 
+## "USB tethering" is greyed out
+
+It reads **Not supported by this USB setup**. The phone's USB gadget has no NCM function the
+kernel can link, or the kernel was built without `CONFIG_USB_CONFIGFS_NCM` and
+`CONFIG_USB_F_NCM`; `caps` then prints `usb=0`. There is no fix in the app. The hotspot works
+without it.
+
+## USB tethering gets no address or no internet
+
+**Symptom.** The computer sees a USB Ethernet interface, but it gets no address, or the app
+shows `Android USB tethering is on. Turn it off so the container serves the USB client.`
+
+**Cause.** Android's own **USB tethering** is on. It puts `10.77.93.61/24` and its own DHCP
+server on the same `ncm0`, beside the container's DHCP on `vap-br0`.
+
+**Fix.** Turn Android's **USB tethering** off in Settings, **Hotspot and tethering**. VirtualAP
+also stops it itself at start and while it runs (root), but Android may rebind the USB gadget
+when it does; if the computer's USB network disappears, replug the cable. In the app, the
+**USB tethering** switch is under **Upstream** with **Container** picked.
+
 ## "TTL fix" is greyed out
 
 It reads **Not supported by this kernel**, or the log shows `TTL fix is not available: the

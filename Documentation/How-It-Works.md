@@ -98,10 +98,12 @@ without an event. Each look:
 - puts back any rule or firewall entry netd flushed, and `ip_forward`, only when missing,
   so its own writes never wake it again;
 - redoes IPv6, `dnsmasq`'s advertisement and the TTL fix with it, when the upstream's IPv6
-  changed: a new prefix, another interface, IPv6 appearing or gone.
+  changed: a new prefix, another interface, IPv6 appearing or gone;
+- in managed mode with `-u 1`, re-links the USB NCM function when the USB HAL drops it and
+  puts `ncm0` back on `vap-br0`, flushing Android's own tethering address if it came back.
 
-Every 3 seconds, in either mode, it also counts the connected devices. When the count changed,
-or `hostapd` died, it sends the app's `HotspotBootReceiver` a broadcast with
+Every 3 seconds, in either mode, it also counts the connected Wi-Fi devices. When the count
+changed, or `hostapd` died, it sends the app's `HotspotBootReceiver` a broadcast with
 `cmd activity broadcast`, without waiting for it: nothing else reaches an app that is closed,
 and the receiver asks `status` and redraws the running notification.
 
@@ -115,8 +117,9 @@ address, runs no `dnsmasq` and installs no NAT: it builds a layer-2 path and the
 is the router.
 
 ```
-client -> ap0 (bridge port, no address)
-       -> vap-br0 -> vaplan0 (inside the container)
+client -> ap0 (bridge port, no address) ---------+
+USB host -> ncm0 (bridge port, no address) ------+-> vap-br0 -> vaplan0
+                                                          (inside the container)
        -> container LAN (DHCP, DNS, firewall)
        -> container NAT -> container WAN -> internet
 ```
@@ -132,6 +135,22 @@ interface on the configured gateway, an IPv6 /64 from the router's ULA pinned to
 subnet's number so netifd cannot renumber it, a DHCP pool with router advertisements, and a
 reload of the iptables firewall, or a MASQUERADE rule when the image has no firewall
 package. Any other container receives `vaplan0` and configures it itself.
+
+With `-u 1`, the phone's USB port is a third port on `vap-br0`. Its NCM function is linked
+into Android's USB configuration, the same one its own USB tethering uses when it is there,
+and the `ncm0` interface is brought up without an address and enslaved to the bridge. The container
+then serves the USB host exactly as it serves a Wi-Fi client: DHCP, DNS, firewall and NAT.
+Android's `Tethering` service stays off, so it neither puts its own `10.77.93.0/24` on
+`ncm0` nor runs a second DHCP server. The gadget is rebuilt by the USB HAL on a disconnect,
+a screen unlock or a USB mode change, so the monitor re-links the function and puts `ncm0`
+back on the bridge, and flushes an address Android's tethering left behind. The `adb`
+function stays linked alongside it; macOS reads NCM without a driver, and Linux and current
+Windows do too. `caps` prints `usb=1` when the gadget and an NCM function are there. The
+app stops Android's own USB tethering through the hidden `TetheringManager.stopTethering(int)`
+in a root `app_process` (the permission is signature|privileged, so `pm grant` cannot give it
+to the app), at start and whenever `status` reports `usb_native=1`. Stopping it rebinds the USB
+gadget; if the host's NCM interface does not come back, replug the cable. Details: [Managed
+mode](How-It-Works.md#managed-mode--k-container).
 
 The veth pair runs at MTU 1508 while `ap0` and the clients stay at 1500. Samsung's Broadcom
 firmware hands up about a quarter of received frames with the 8-byte CCMP MIC still on the
