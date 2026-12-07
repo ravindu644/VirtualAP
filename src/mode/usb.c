@@ -616,7 +616,9 @@ int usb_tether_start(const struct vap_opts *o, struct nl *nl,
  * drop the link. This runs on the monitor's beat: put the recorded port back
  * on the bridge, or re-link it when it disappeared. */
 void usb_tether_ensure(const struct vap_opts *o) {
-  if (!usb_tether_wanted(o) || !usb_tether_supported())
+  /* No capability probe here: it creates a throwaway function, and the run
+   * would do that every 3 s. The start already proved the kernel. */
+  if (!usb_tether_wanted(o))
     return;
   struct state st;
   if (!state_load(VAP_STATE, &st))
