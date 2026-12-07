@@ -187,6 +187,7 @@ static void run(const struct vap_opts *o, struct routed *r, int ev, int sig,
       break;
     if (!r) {
       watch_container(o);
+      usb_tether_ensure(o);
     } else if (reprobe(&nl, o, r)) {
       /* A new /64 (or none): a new discovery socket, nothing known. */
       if (v6 >= 0)

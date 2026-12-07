@@ -123,12 +123,14 @@ static void test_conf(void) {
 static void test_opts(void) {
   struct vap_opts o;
   opts_defaults(&o);
-  char *argv[] = {"start", "-s", "home", "-g", "", "-c", "", "-6", "0", NULL};
-  CHECK(opts_parse(&o, 9, argv) == 0);
+  char *argv[] = {"start", "-s", "home", "-g", "",  "-c",
+                  "",      "-6", "0",    "-u", "1", NULL};
+  CHECK(opts_parse(&o, 11, argv) == 0);
   CHECK(!strcmp(o.ssid, "home"));
   CHECK(!strcmp(o.ip_gw, "192.168.42.1"));
   CHECK(!strcmp(o.channel, ""));
   CHECK(!strcmp(o.ipv6, "0"));
+  CHECK(!strcmp(o.usb_tether, "1"));
 
   char *bad[] = {"start", "-s", "two\nlines", NULL};
   CHECK(opts_parse(&o, 3, bad) < 0);

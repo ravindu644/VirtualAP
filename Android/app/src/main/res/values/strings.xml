@@ -97,6 +97,10 @@
     <string name="container_label">Container</string>
     <string name="container_upstream_desc">This Droidspaces container manages DHCP, DNS and NAT for the hotspot.</string>
     <string name="interface_upstream_desc">VirtualAP handles DHCP, DNS and NAT over this interface.</string>
+    <string name="usb_tether_label">USB tethering</string>
+    <string name="usb_tether_desc">A computer connected by USB joins the hotspot as a client. Uses the container\'s DHCP, DNS and NAT.</string>
+    <string name="usb_tether_unsupported">Not supported by this USB setup</string>
+    <string name="usb_native_stop_failed">Could not stop Android USB tethering: %1$s</string>
 
     <!-- Main screen: the Advanced card -->
     <string name="advanced_settings_title">Advanced</string>

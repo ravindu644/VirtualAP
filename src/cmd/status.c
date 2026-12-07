@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 
 #include "cli/cli.h"
@@ -30,6 +31,94 @@ static bool shown(const char *key) {
   return false;
 }
 
+/* The hostapd stations, and the other clients on a bridged LAN. A USB
+ * tether client is not a hostapd station: the container's ARP table and
+ * DHCP leases have it, and the gateway's /24 separates it from the
+ * container's own upstream neighbours. */
+#define MAX_STATIONS 64
+
+struct extra {
+  char mac[18];
+  char ip[16];
+};
+
+static int station_list(char out[MAX_STATIONS][18]) {
+  char after[18] = "";
+  char mac[18];
+  int n = 0;
+  while (n < MAX_STATIONS && hostapd_station(n ? after : NULL, mac)) {
+    snprintf(out[n], 18, "%s", mac);
+    snprintf(after, sizeof(after), "%s", mac);
+    n++;
+  }
+  return n;
+}
+
+static bool station_has(char stations[MAX_STATIONS][18], int n,
+                        const char *mac) {
+  for (int i = 0; i < n; i++)
+    if (!strcasecmp(stations[i], mac))
+      return true;
+  return false;
+}
+
+static bool on_lan(const char *ip, const char *gw) {
+  char net[16];
+  snprintf(net, sizeof(net), "%s", gw);
+  char *dot = strrchr(net, '.');
+  if (!dot)
+    return false;
+  *dot = '\0';
+  size_t n = strlen(net);
+  return !strncmp(ip, net, n) && ip[n] == '.';
+}
+
+/* ARP entries that hostapd does not know, the USB clients in managed mode.
+ * 0x2 is ATF_COM; a stale entry has no address. */
+static int arp_extras(const char *arp, const char *gw,
+                      char stations[MAX_STATIONS][18], int sn,
+                      struct extra *out, int max) {
+  int n = 0;
+  for (const char *l = arp, *nl; l; l = nl ? nl + 1 : NULL) {
+    nl = strchr(l, '\n');
+    char ip[16], mac[18], mask[16], dev[16];
+    unsigned type, flags;
+    if (sscanf(l, "%15s %x %x %17s %15s %15s", ip, &type, &flags, mac, mask,
+               dev) != 6 ||
+        !(flags & 0x2) || !on_lan(ip, gw) ||
+        !strcasecmp(mac, "00:00:00:00:00:00") || station_has(stations, sn, mac))
+      continue;
+    bool seen = false;
+    for (int i = 0; i < n; i++)
+      if (!strcasecmp(out[i].mac, mac))
+        seen = true;
+    if (seen || n == max)
+      continue;
+    snprintf(out[n].mac, sizeof(out[n].mac), "%s", mac);
+    snprintf(out[n].ip, sizeof(out[n].ip), "%s", ip);
+    n++;
+  }
+  return n;
+}
+
+static int extra_clients(const struct state *st) {
+  if (strcmp(state_get(st, "mode"), "bridged") ||
+      !*state_get(st, "usb_iface"))
+    return 0;
+  long pid = atol(state_get(st, "container_pid"));
+  if (pid <= 0)
+    return 0;
+  char path[64], arp[16384];
+  snprintf(path, sizeof(path), "/proc/%ld/net/arp", pid);
+  if (read_file(path, arp, sizeof(arp)) < 0)
+    return 0;
+  char stations[MAX_STATIONS][18];
+  int sn = station_list(stations);
+  struct extra out[MAX_STATIONS];
+  return arp_extras(arp, state_get(st, "gateway"), stations, sn, out,
+                    MAX_STATIONS);
+}
+
 /* key=value lines for the app, every 3 s while its screen is open, so
  * nothing here may block for long. */
 int cmd_status(struct vap_opts *o) {
@@ -43,8 +132,15 @@ int cmd_status(struct vap_opts *o) {
     dnsmasq = "container";
   else if (up && pidfile_ours(DNSMASQ_PID, "dnsmasq") > 0)
     dnsmasq = "running";
+  int clients = up ? hostapd_clients() : 0;
+  if (bridged)
+    clients += extra_clients(&st);
   printf("running=%d\nmode=%s\ndnsmasq=%s\nclients=%d\n", running,
-         bridged ? "bridged" : "routed", dnsmasq, up ? hostapd_clients() : 0);
+         bridged ? "bridged" : "routed", dnsmasq, clients);
+  if (bridged) {
+    printf("usb=%d\n", *state_get(&st, "usb_iface") ? 1 : 0);
+    printf("usb_native=%d\n", !strcmp(state_get(&st, "usb_native"), "1"));
+  }
 
   if (running) {
     char conf[4096];
@@ -87,9 +183,8 @@ int cmd_clients(struct vap_opts *o) {
   struct state st;
   if (!state_load(VAP_STATE, &st))
     return 0;
-  char mac[18];
-  if (!hostapd_station(NULL, mac))
-    return 0;
+  char stations[MAX_STATIONS][18];
+  int sn = station_list(stations);
   char leases[16384] = "", arp[16384] = "";
   /* Missing, or past this much, leaves a client with its MAC alone. In managed
    * mode the clients' LAN ends in the container, so its table has them. */
@@ -105,12 +200,27 @@ int cmd_clients(struct vap_opts *o) {
     read_file(DNSMASQ_LEASES, leases, sizeof(leases));
     read_file("/proc/net/arp", arp, sizeof(arp));
   }
-  do {
+  for (int i = 0; i < sn; i++) {
     char ip[16], name[64];
-    lease_find(leases, mac, state_get(&st, "gateway"), ip, name);
-    arp_find(arp, mac, state_get(&st, "gateway"), ip);
-    printf("%s %s %s\n", mac, ip, name);
-  } while (hostapd_station(mac, mac));
+    lease_find(leases, stations[i], state_get(&st, "gateway"), ip, name);
+    arp_find(arp, stations[i], state_get(&st, "gateway"), ip);
+    printf("%s %s %s\n", stations[i], ip, name);
+  }
+  /* Another LAN address is only a USB client while the USB port is ours;
+   * otherwise a stale ARP entry of a departed Wi-Fi client would be listed. */
+  if (!strcmp(state_get(&st, "mode"), "bridged") &&
+      *state_get(&st, "usb_iface")) {
+    struct extra extra[MAX_STATIONS];
+    int en = arp_extras(arp, state_get(&st, "gateway"), stations, sn, extra,
+                        MAX_STATIONS);
+    for (int i = 0; i < en; i++) {
+      char ip[16], name[64];
+      lease_find(leases, extra[i].mac, state_get(&st, "gateway"), ip, name);
+      if (!strcmp(ip, "-"))
+        snprintf(ip, sizeof(ip), "%s", extra[i].ip);
+      printf("%s %s %s\n", extra[i].mac, ip, name);
+    }
+  }
   return 0;
 }
 
@@ -201,6 +311,7 @@ int cmd_caps(struct vap_opts *o) {
   printf("ht40=%d\n", phy.band[BAND_5].ht40);
   printf("vht=%d\n", phy.band[BAND_5].vht);
   printf("ttl=%d\n", ttl_supported());
+  printf("usb=%d\n", usb_tether_supported());
   printf("mac=%s\n", mac);
   return 0;
 }

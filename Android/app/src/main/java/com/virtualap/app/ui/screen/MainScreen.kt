@@ -450,7 +450,7 @@ private fun UpstreamCard(vm: APViewModel) {
                 selected = if (vm.config.containerMode) 1 else 0,
                 enabled = editable,
                 onSelect = { index ->
-                    vm.config = if (index == 0) vm.config.copy(containerMode = false)
+                    vm.config = if (index == 0) vm.config.copy(containerMode = false, usbTether = false)
                     else vm.config.copy(
                         containerMode = true,
                         containerName = vm.config.containerName.ifBlank { vm.containers.first() }
@@ -471,6 +471,16 @@ private fun UpstreamCard(vm: APViewModel) {
                 enabled = editable
             )
             Caption(stringResource(R.string.container_upstream_desc))
+            ToggleCard(
+                title = stringResource(R.string.usb_tether_label),
+                description = stringResource(
+                    if (vm.usbTetherSupported) R.string.usb_tether_desc else R.string.usb_tether_unsupported
+                ),
+                checked = vm.config.usbTether,
+                onCheckedChange = { vm.config = vm.config.copy(usbTether = it) },
+                enabled = editable && vm.usbTetherSupported,
+                icon = Icons.Default.Usb
+            )
         } else {
             val autoLabel = stringResource(R.string.upstream_auto)
             val ifaces = vm.interfaces

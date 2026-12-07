@@ -249,4 +249,25 @@ int managed_replug(const struct vap_opts *o, pid_t pid);
  * takes the container's end with it; its OpenWrt LAN config stays. */
 void managed_teardown(const char *container);
 
+/* usb.c: the phone's USB port as another client port on the managed bridge,
+ * without Android's own USB tethering service. The NCM function is linked
+ * into Android's USB configuration, and the ncm0 it creates joins the bridge
+ * OpenWrt already serves. */
+
+/* -u 1. */
+bool usb_tether_wanted(const struct vap_opts *o);
+/* Whether the gadget, its configuration and an NCM function are there. */
+bool usb_tether_supported(void);
+/* Link the function (if needed), bring the interface up without an address,
+ * and put it on bridge. st gets the keys the monitor and stop need. Best
+ * effort: 0 with no cable yet, -1 when the setup cannot work. */
+int usb_tether_start(const struct vap_opts *o, struct nl *nl,
+                     const char *bridge, struct state *st);
+/* The monitor's repair: re-link a function Android dropped, or put a
+ * reappeared interface back on the bridge and flush native tethering's IP. */
+void usb_tether_ensure(const struct vap_opts *o);
+/* Remove the port from the bridge and, when the link was ours, from the USB
+ * configuration. */
+void usb_tether_stop(void);
+
 #endif

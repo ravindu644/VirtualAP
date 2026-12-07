@@ -20,6 +20,7 @@ data class APConfig(
     val ipv6: Boolean = true,        // IPv6 for clients: NAT66, or the upstream's /64
     val containerMode: Boolean = false,
     val containerName: String = "",
+    val usbTether: Boolean = false,  // managed mode: the USB port is another client port
     val macMode: String = "random",  // random | persistent | static, managed mode only
     val gatewayMac: String = ""      // the MAC persistent and static send
 ) {
@@ -58,6 +59,7 @@ data class APConfig(
         "TTL_FIX" to ttlFix.flag(),
         "IPV6" to ipv6.flag(),
         "CONTAINER" to if (containerMode) containerName else "",
+        "USB_TETHER" to usbTether.flag(),
         "GW_MAC" to if (macMode == "random") "" else gatewayMac,
         "MAC_MODE" to macMode
     ).joinToString("") { (key, value) -> "$key=${Backend.quote(value)}\n" }
@@ -94,6 +96,7 @@ data class APConfig(
                 ipv6 = bool("IPV6", defaults.ipv6),
                 containerMode = container.isNotEmpty(),
                 containerName = container,
+                usbTether = bool("USB_TETHER", defaults.usbTether),
                 // A file from before MAC_MODE: a kept MAC is what persistent means.
                 macMode = str("MAC_MODE", if (mac.isEmpty()) "random" else "persistent"),
                 gatewayMac = mac

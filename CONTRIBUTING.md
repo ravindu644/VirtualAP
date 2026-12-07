@@ -207,7 +207,8 @@ Engine (`src/`):
   `hostapd` and `dnsmasq`: their configs and starts, the client count), `routed` (with the
   pinned policy rules both families use), `ipv6` (`ipv6_decide`, setup, teardown, NAT66 and
   the shared /64 with its client discovery), `managed` (the Droidspaces container: its pid,
-  the OpenWrt provisioning, the RPS masks), `maclist` (the blocked and allowed devices'
+  the OpenWrt provisioning, the RPS masks), `usb` (the NCM function and its client port on
+  the managed bridge, re-linked by the monitor), `maclist` (the blocked and allowed devices'
   files, which are `hostapd`'s `deny_mac_file` and `accept_mac_file`, and telling a running
   `hostapd`).
 - `monitor/`: `monitor` (the daemon's loop), `upstream` (`reprobe`).

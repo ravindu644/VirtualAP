@@ -34,6 +34,9 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
     /** Live answer from the backend; the toggle is greyed out while false. */
     var ttlFixSupported by mutableStateOf(false)
         private set
+    /** The USB gadget can carry an NCM client port. */
+    var usbTetherSupported by mutableStateOf(false)
+        private set
     /** The Wi-Fi's own MAC from the backend, what Static MAC starts from. Empty if unreadable. */
     var deviceMac by mutableStateOf("")
         private set
@@ -82,9 +85,11 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
             refreshAllNow()
             val c = caps.await()
             ttlFixSupported = c["ttl"] == "1"
+            usbTetherSupported = c["usb"] == "1"
             deviceMac = c["mac"].orEmpty()
             // A saved "on" from another kernel must not linger behind a greyed-out toggle.
             if (!ttlFixSupported && config.ttlFix) config = config.copy(ttlFix = false)
+            if (!usbTetherSupported && config.usbTether) config = config.copy(usbTether = false)
             isReady = true
         }
     }

@@ -54,6 +54,12 @@ const struct vap_key vap_keys[] = {
      "Managed mode: hand the AP's LAN to a Droidspaces\n"
      "container (it owns DHCP/DNS/NAT). Disables -o/-g/-d.",
      0},
+    {'u', "USB_TETHER", F(usb_tether), "0", "<0|1>",
+     "Managed mode: put the phone's USB port on the same\n"
+     "LAN as the hotspot, so a connected computer is a\n"
+     "client of the container (0=off [default], 1=on).\n"
+     "Turn Android's own USB tethering off first.",
+     0},
     {'m', "GW_MAC", F(gw_mac), "", "<mac>",
      "Managed mode: MAC of the container's LAN port, the\n"
      "clients' gateway (empty = a new random one on every\n"
@@ -153,7 +159,7 @@ void print_usage(const char *prog) {
          "\nstart options:\n",
          prog, prog, prog, prog, prog, prog, prog, prog);
   /* Start order, the one people read, not ap.conf's. */
-  static const char order[] = "spobcWgdwHAMKmT6";
+  static const char order[] = "spobcWgdwHAMKmuT6";
   for (const char *f = order; *f; f++) {
     const struct vap_key *k = by_flag(*f);
     if (!k)
