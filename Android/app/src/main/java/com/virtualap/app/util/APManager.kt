@@ -19,7 +19,9 @@ data class APStatus(
     val started: String? = null,
     val mode: String = "routed",        // "routed" or "bridged" (container-managed)
     val container: String? = null,      // target container name when bridged
-    val gatewayMac: String? = null      // the MAC the clients' gateway has, when bridged
+    val gatewayMac: String? = null,     // the MAC the clients' gateway has, when bridged
+    val usb: Boolean = false,           // managed mode: VirtualAP's USB port is on the LAN
+    val usbNative: Boolean = false      // Android's own USB tethering took ncm0
 )
 
 data class NetworkIface(val name: String, val ip: String?)
@@ -55,7 +57,9 @@ object APManager {
             started = kv["started"],
             mode = kv["mode"] ?: "routed",
             container = kv["container"],
-            gatewayMac = kv["gw_mac"]?.takeIf { it.isNotEmpty() }
+            gatewayMac = kv["gw_mac"]?.takeIf { it.isNotEmpty() },
+            usb = kv["usb"] == "1",
+            usbNative = kv["usb_native"] == "1"
         )
     }
 

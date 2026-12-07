@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.service.quicksettings.TileService
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -13,7 +14,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
+import com.topjohnwu.superuser.Shell
 import com.virtualap.app.HotspotStopReceiver
+import com.virtualap.app.NativeTether
 import com.virtualap.app.HotspotTileService
 import com.virtualap.app.MainActivity
 import com.virtualap.app.R
@@ -22,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The one owner of a start/stop session. It outlives the ViewModel so a start
@@ -43,6 +47,8 @@ object Hotspot {
     // The default status is a guess until the first refresh lands, so that
     // first result always fans out even when it happens to equal the default.
     private var synced = false
+    private var nativeStopWarned = false
+    private var nativeStopping = false
 
     private const val CHANNEL = "hotspot"
     private const val NOTIFICATION_ID = 1
@@ -60,6 +66,7 @@ object Hotspot {
         enterPhase(Phase.STARTING)
         actionLogs.clear()
         return scope.launch {
+            if (cfg.usbTether) stopNativeUsbTethering()
             if (!APManager.start(cfg, logger)) logFailure()
             settle()
         }
@@ -79,6 +86,9 @@ object Hotspot {
      *  notification, so the screen's 3 s poll cannot ping-pong with the tile. */
     suspend fun refresh(): APStatus {
         val s = APManager.getStatus()
+        // Android's own USB tethering and VirtualAP's share ncm0. Keep the
+        // native one off while VirtualAP runs and owns the USB port.
+        if (s.running && s.usbNative) stopNativeUsbTethering()
         if (s != status || !synced) {
             synced = true
             status = s
@@ -149,5 +159,34 @@ object Hotspot {
      *  covers the exit code with no message (killed, missing binary). */
     private fun logFailure() {
         logger.log(Log.ERROR, app.getString(R.string.command_failed))
+    }
+
+    private suspend fun stopNativeUsbTethering() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || nativeStopping) return
+        nativeStopping = true
+        try {
+            stopNativeUsbTetheringNow()
+        } finally {
+            nativeStopping = false
+        }
+    }
+
+    private suspend fun stopNativeUsbTetheringNow() {
+        // TetheringManager.stopTethering(int) is hidden from the SDK and needs
+        // TETHER_PRIVILEGED, which only a system or root process has. Run the
+        // APK's NativeTether class through app_process under su.
+        val apk = app.applicationInfo.sourceDir
+        // app_process can stay on a Binder reply after stopTethering; timeout
+        // it and background the shell so a hung helper never holds up status.
+        val result = withContext(Dispatchers.IO) {
+            Shell.cmd(
+                "CLASSPATH=${Backend.quote(apk)} /system/bin/timeout -s KILL 2 " +
+                    "/system/bin/app_process /system/bin ${NativeTether::class.java.name} >/dev/null 2>&1 &"
+            ).exec()
+        }
+        if (!result.isSuccess && !nativeStopWarned) {
+            nativeStopWarned = true
+            logger.log(Log.WARN, app.getString(R.string.usb_native_stop_failed, result.err.joinToString(" ")))
+        }
     }
 }
