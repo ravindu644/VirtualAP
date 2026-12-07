@@ -107,10 +107,11 @@ The container's port gets a new random MAC on every start unless `-m` pins one. 
 client, Windows for one, keys its network profile on the gateway's MAC. `stop` leaves the
 container running. Details: [Managed mode](How-It-Works.md#managed-mode--k-container).
 
-With `-u 1`, the phone's USB port joins the same LAN: the USB gadget gets an NCM function, its
-`ncm0` interface is added to `vap-br0`, and a computer connected by USB gets its address from
-the container just like a Wi-Fi client. The kernel and the host both need NCM; `caps` prints
-`usb=1` when the phone side can do it, and the app greys the option out otherwise. Turn
+With `-u 1`, the phone's USB port joins the same LAN: the USB gadget gets an NCM function (RNDIS
+where Samsung's 4.x `f_ncm` cannot take a second instance), its `ncm0` or `rndis0` interface is
+added to `vap-br0`, and a computer connected by USB gets its address from the container just
+like a Wi-Fi client. The kernel and the host both need NCM or RNDIS; `caps` prints `usb=1` when
+the phone side can do it, and the app greys the option out otherwise. Turn
 Android's own **USB tethering** off: the two would otherwise put separate DHCP servers and
 subnets on the same USB interface.
 
@@ -225,7 +226,7 @@ virtualap caps    # reads the -w interface, wlan0 by default
 - `ht40`: `1` when the chip can use 40 MHz on 5 GHz.
 - `vht`: `1` when it can use 80 MHz on 5 GHz.
 - `ttl`: `1` when the kernel has the TTL target that `-T` needs.
-- `usb`: `1` when the USB gadget can carry an NCM client port for `-u`.
+- `usb`: `1` when the USB gadget can carry an NCM or RNDIS client port for `-u`.
 - `mac`: the phone's factory Wi-Fi MAC, which the app offers for `-m`. Empty when it cannot be
   read.
 

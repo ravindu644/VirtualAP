@@ -99,8 +99,9 @@ without an event. Each look:
   so its own writes never wake it again;
 - redoes IPv6, `dnsmasq`'s advertisement and the TTL fix with it, when the upstream's IPv6
   changed: a new prefix, another interface, IPv6 appearing or gone;
-- in managed mode with `-u 1`, re-links the USB NCM function when the USB HAL drops it and
-  puts `ncm0` back on `vap-br0`, flushing Android's own tethering address if it came back.
+- in managed mode with `-u 1`, re-links the USB network function when the USB HAL drops it and
+  puts its interface back on `vap-br0`, flushing Android's own tethering address if it came
+  back.
 
 Every 3 seconds, in either mode, it also counts the connected Wi-Fi devices. When the count
 changed, or `hostapd` died, it sends the app's `HotspotBootReceiver` a broadcast with
@@ -136,20 +137,23 @@ subnet's number so netifd cannot renumber it, a DHCP pool with router advertisem
 reload of the iptables firewall, or a MASQUERADE rule when the image has no firewall
 package. Any other container receives `vaplan0` and configures it itself.
 
-With `-u 1`, the phone's USB port is a third port on `vap-br0`. Its NCM function is linked
+With `-u 1`, the phone's USB port is a third port on `vap-br0`. Its network function is linked
 into Android's USB configuration, the same one its own USB tethering uses when it is there,
-and the `ncm0` interface is brought up without an address and enslaved to the bridge. The container
-then serves the USB host exactly as it serves a Wi-Fi client: DHCP, DNS, firewall and NAT.
-Android's `Tethering` service stays off, so it neither puts its own `10.77.93.0/24` on
-`ncm0` nor runs a second DHCP server. The gadget is rebuilt by the USB HAL on a disconnect,
-a screen unlock or a USB mode change, so the monitor re-links the function and puts `ncm0`
-back on the bridge, and flushes an address Android's tethering left behind. The `adb`
-function stays linked alongside it; macOS reads NCM without a driver, and Linux and current
-Windows do too. `caps` prints `usb=1` when the gadget and an NCM function are there. The
-app stops Android's own USB tethering through the hidden `TetheringManager.stopTethering(int)`
-in a root `app_process` (the permission is signature|privileged, so `pm grant` cannot give it
-to the app), at start and whenever `status` reports `usb_native=1`. Stopping it rebinds the USB
-gadget; if the host's NCM interface does not come back, replug the cable. Details: [Managed
+and its `ncm0` or `rndis0` interface is brought up without an address and enslaved to the
+bridge. The container then serves the USB host exactly as it serves a Wi-Fi client: DHCP, DNS,
+firewall and NAT. Android's `Tethering` service stays off, so it neither puts its own
+`10.77.93.0/24` on the port nor runs a second DHCP server. The gadget is rebuilt by the USB
+HAL on a disconnect, a screen unlock or a USB mode change, so the monitor re-links the
+function and puts its interface back on the bridge, and flushes an address Android's
+tethering left behind. The `adb` function stays linked alongside it; macOS reads NCM without
+a driver, and Linux and current Windows do too. RNDIS is the function on Samsung 4.x kernels
+whose `f_ncm` cannot take a second instance, which USB-Arsenal also works around; the function
+gets MACs derived from the Wi-Fi's factory MAC, so the host keeps one adapter across replugs.
+`caps` prints `usb=1` when the gadget and an NCM or RNDIS function are there. The app stops
+Android's own USB tethering through the hidden `TetheringManager.stopTethering(int)` in a root
+`app_process` (the permission is signature|privileged, so `pm grant` cannot give it to the
+app), at start and whenever `status` reports `usb_native=1`. Stopping it rebinds the USB
+gadget; if the host's USB interface does not come back, replug the cable. Details: [Managed
 mode](How-It-Works.md#managed-mode--k-container).
 
 The veth pair runs at MTU 1508 while `ap0` and the clients stay at 1500. Samsung's Broadcom

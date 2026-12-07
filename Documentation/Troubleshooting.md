@@ -102,10 +102,11 @@ Frames** off.
 
 ## "USB tethering" is greyed out
 
-It reads **Not supported by this USB setup**. The phone's USB gadget has no NCM function the
-kernel can link, or the kernel was built without `CONFIG_USB_CONFIGFS_NCM` and
-`CONFIG_USB_F_NCM`; `caps` then prints `usb=0`. There is no fix in the app. The hotspot works
-without it.
+It reads **Not supported by this USB setup**. The phone's USB gadget has no NCM or RNDIS
+function the kernel can link, or the kernel was built without `CONFIG_USB_CONFIGFS_NCM`,
+`CONFIG_USB_F_NCM`, `CONFIG_USB_CONFIGFS_RNDIS` and `CONFIG_USB_F_RNDIS`; `caps` then prints
+`usb=0`. On Samsung 4.x kernels without the `f_ncm` fix VirtualAP uses RNDIS. There is no fix
+in the app. The hotspot works without it.
 
 ## USB tethering gets no address or no internet
 
@@ -113,7 +114,7 @@ without it.
 shows `Android USB tethering is on. Turn it off so the container serves the USB client.`
 
 **Cause.** Android's own **USB tethering** is on. It puts `10.77.93.61/24` and its own DHCP
-server on the same `ncm0`, beside the container's DHCP on `vap-br0`.
+server on the same `ncm0` or `rndis0`, beside the container's DHCP on `vap-br0`.
 
 **Fix.** Turn Android's **USB tethering** off in Settings, **Hotspot and tethering**. VirtualAP
 also stops it itself at start and while it runs (root), but Android may rebind the USB gadget
