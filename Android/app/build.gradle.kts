@@ -17,6 +17,12 @@ val gitCommitCount = runCatching {
     providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
         .standardOutput.asText.get().trim().toInt()
 }.getOrDefault(0)
+// Same string as GIT_REV in the Makefile, so the About row and the engine's
+// help name the same commit
+val gitRev = runCatching {
+    providers.exec { commandLine("git", "describe", "--always", "--dirty", "--exclude=*") }
+        .standardOutput.asText.get().trim().ifEmpty { null }
+}.getOrNull() ?: "unknown"
 val vapReleaseCode = vapVersionName.split(".").let { parts ->
     require(parts.size == 3 && parts.all { it.toIntOrNull() != null }) { "VAP_VERSION must be X.Y.Z, got '$vapVersionName'" }
     parts[0].toInt() * 10000 + parts[1].toInt() * 100 + parts[2].toInt()
@@ -36,6 +42,7 @@ android {
         targetSdk = 34
         versionCode = vapVersionCode
         versionName = vapVersionName
+        buildConfigField("String", "GIT_REV", "\"$gitRev\"")
         // No native libs: the static binaries ship as assets and the app deploys the
         // device's arch, so one APK installs on arm64-v8a and armeabi-v7a alike.
     }
@@ -86,6 +93,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // res/xml/_generated_res_locale_config.xml, from the values-* folders Weblate adds and

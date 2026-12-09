@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.virtualap.app.BuildConfig
 import com.virtualap.app.R
 import com.virtualap.app.ui.component.AccentColorPicker
 import com.virtualap.app.ui.component.AddDeviceDialog
@@ -212,7 +213,11 @@ fun SettingsScreen(
                         )
                     },
                     supportingContent = {
-                        Text(context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty())
+                        Text(stringResource(
+                            R.string.about_version,
+                            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
+                            BuildConfig.GIT_REV
+                        ))
                     },
                     modifier = Modifier.clickable { showAboutDialog = true }
                 )

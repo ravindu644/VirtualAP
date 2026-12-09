@@ -16,6 +16,9 @@ OUT_DIR     = output
 VERSION := $(shell grep 'define VAP_VERSION' $(SRC_DIR)/include/virtualap.h | cut -d'"' -f2)
 $(if $(VERSION),,$(error VAP_VERSION not found in $(SRC_DIR)/include/virtualap.h))
 
+# Commit the build came from, -dirty with uncommitted changes, unknown outside git
+GIT_REV := $(or $(shell git describe --always --dirty --exclude='*' 2>/dev/null),unknown)
+
 V ?= 0
 ifeq ($(V),1)
   Q      =
@@ -60,6 +63,16 @@ OBJ_DIR = $(OUT_DIR)/.obj/$(ARCH)
 OBJS    = $(SRCS:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
 
 BINARY = $(OUT_DIR)/$(BINARY_NAME)-$(ARCH)
+
+# CFLAGS changes are not tracked, so a stamp that is rewritten only when the
+# commit changes is what makes options.o pick up a new GIT_REV
+GIT_REV_STAMP = $(OBJ_DIR)/git-rev
+$(GIT_REV_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(GIT_REV)' | cmp -s - $@ || echo '$(GIT_REV)' > $@
+$(OBJ_DIR)/cli/options.o: $(GIT_REV_STAMP)
+$(OBJ_DIR)/cli/options.o: CFLAGS += -DVAP_GIT_REV='"$(GIT_REV)"'
+FORCE:
 
 find-cc = $(shell \
 	if [ -n "$(MUSL_CROSS)" ] && [ -f "$(MUSL_CROSS)/$(1)-gcc" ]; then \
@@ -112,7 +125,7 @@ aarch64 armhf:
 CHECK_BIN = $(abspath $(OUT_DIR))/check
 $(CHECK_BIN): $(wildcard tests/*.[ch]) $(filter-out $(SRC_DIR)/main.c,$(SRCS)) $(shell find $(SRC_DIR) -name '*.h') Makefile
 	@mkdir -p $(dir $@)
-	$(Q)gcc -Wall -Wextra -O1 -g -std=gnu11 -D_GNU_SOURCE -I$(SRC_DIR)/include -Itests $(filter %.c,$^) -o $@
+	$(Q)gcc -Wall -Wextra -O1 -g -std=gnu11 -D_GNU_SOURCE -DVAP_GIT_REV='"$(GIT_REV)"' -I$(SRC_DIR)/include -Itests $(filter %.c,$^) -o $@
 
 check: $(CHECK_BIN)
 	$(Q)$(CHECK_BIN)

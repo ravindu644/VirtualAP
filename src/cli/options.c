@@ -151,8 +151,8 @@ void print_usage(const char *prog) {
          " - Wi-Fi access point engine for rooted Android\033[0m\n");
   printf("by \033[1;36mravindu644\033[0m\n");
   printf("\n\033[1;34mhttps://github.com/ravindu644/VirtualAP\033[0m\n");
-  printf("\033[2mBuilt on: %.4s%s %s\033[0m\n\n", __DATE__,
-         __DATE__ + 4 + (__DATE__[4] == ' '), __TIME__);
+  printf("\033[2mBuilt on: %.4s%s %s (%s)\033[0m\n\n", __DATE__,
+         __DATE__ + 4 + (__DATE__[4] == ' '), __TIME__, VAP_GIT_REV);
   printf("Usage: %s <start|stop|status|clients|interfaces|caps> [options]\n"
          "       %s block <mac> [name]\n"
          "       %s unblock <mac>\n"
