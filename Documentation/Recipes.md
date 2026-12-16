@@ -44,8 +44,8 @@ and configures OpenWrt for it:
 
 - an interface named `vaplan` on `vaplan0`, with the gateway address you chose and a /24
 - DHCP for it, handing out `.100` to `.249` for 12 hours
-- IPv6: a /64 from OpenWrt's own private prefix, numbered after the subnet (`...:100::/64` for
-  `192.168.100.1`), with router advertisements and DHCPv6
+- IPv6: a /64 from OpenWrt's own private prefix, numbered after the subnet (`...:42::/64` for
+  `192.168.42.1`), with router advertisements and DHCPv6
 - a reload of OpenWrt's firewall, so the hotspot's traffic is masqueraded out of the `wan` zone
 
 <p align="center"><img src="resources/openwrt/02-luci-interfaces.png" width="80%"></p>
