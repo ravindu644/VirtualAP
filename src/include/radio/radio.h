@@ -58,8 +58,7 @@ int nl80211_del(const char *name);
 int wpa_ctrl_request(const char *path, const char *cmd, char *reply,
                      size_t size, int timeout_ms);
 
-/* driver.c: The Wi-Fi's factory MAC, what the app's Static MAC mode starts
- * from. */
+/* driver.c: The Wi-Fi's factory MAC, what caps prints. */
 
 /* aa:bb:cc:dd:ee:ff in lower case, or "" when no source has it:
  *  1. Android's Wi-Fi service (11 and up) saves the factory MAC it read from

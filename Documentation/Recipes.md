@@ -99,8 +99,8 @@ moves OpenWrt onto it, and every device on the hotspot is behind the VPN a momen
 ### Windows asks about a new network every time
 
 Each start gives the router's hotspot port a new random MAC, and Windows remembers networks by the
-gateway's MAC. In the **Advanced** card, set **Gateway MAC** to **Random once** (kept from then on)
-or **Static MAC** (the phone's own Wi-Fi MAC). The list shows only with the **Container** upstream.
+gateway's MAC. In the **Advanced** card, tap the refresh button in **Gateway MAC**: the address it
+fills in is kept from then on. The field shows only with the **Container** upstream.
 
 If it doesn't work:
 

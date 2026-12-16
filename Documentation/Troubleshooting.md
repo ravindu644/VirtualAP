@@ -111,10 +111,10 @@ means the setup stopped partway: restart the hotspot, and open an issue if it re
 
 ## Windows sees a new network every start
 
-In managed mode **Gateway MAC** is **Random every start** by default, and Windows remembers a
-network by its gateway's MAC. Set it to **Random once** or **Static MAC** in the **Advanced**
-card. `Could not set the gateway MAC to ..., keeping a random one.` or `... is the hotspot
-radio's own` means that address was refused: type another.
+In managed mode a blank **Gateway MAC** means a new random one on every start, and Windows
+remembers a network by its gateway's MAC. Tap the refresh button in that field, in the **Advanced**
+card, to keep one. `Could not set the gateway MAC to ..., keeping a random one.` or `... is the
+hotspot radio's own` means that address was refused: type another.
 
 ## Devices fail to connect with WPA3
 

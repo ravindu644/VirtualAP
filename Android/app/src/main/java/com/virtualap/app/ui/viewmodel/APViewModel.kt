@@ -34,9 +34,6 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
     /** Live answer from the backend; the toggle is greyed out while false. */
     var ttlFixSupported by mutableStateOf(false)
         private set
-    /** The Wi-Fi's own MAC from the backend, what Static MAC starts from. Empty if unreadable. */
-    var deviceMac by mutableStateOf("")
-        private set
     /** Null until first read. Kept here so Settings opens already showing them, not animating to them. */
     var blocked by mutableStateOf<List<ApClient>?>(null)
         private set
@@ -80,9 +77,7 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             refreshAllNow()
-            val c = caps.await()
-            ttlFixSupported = c["ttl"] == "1"
-            deviceMac = c["mac"].orEmpty()
+            ttlFixSupported = caps.await()["ttl"] == "1"
             // A saved "on" from another kernel must not linger behind a greyed-out toggle.
             if (!ttlFixSupported && config.ttlFix) config = config.copy(ttlFix = false)
             isReady = true
@@ -121,21 +116,6 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
         config = config.copy(
             band = value, channel = "",
             width = APConfig.validWidthForBand(value, config.width)
-        )
-    }
-
-    /** Picking a mode fills the MAC box: a fresh random MAC for Random once, the
-     *  Wi-Fi's own for Static MAC. Picking the current mode again does nothing,
-     *  so a kept MAC never changes by accident. */
-    fun selectMacMode(mode: String) {
-        if (mode == config.macMode) return
-        config = config.copy(
-            macMode = mode,
-            gatewayMac = when (mode) {
-                "persistent" -> APConfig.randomMac()
-                "static" -> deviceMac
-                else -> ""
-            }
         )
     }
 

@@ -218,8 +218,7 @@ virtualap caps    # reads the -w interface, wlan0 by default
 - `ht40`: `1` when the chip can use 40 MHz on 5 GHz.
 - `vht`: `1` when it can use 80 MHz on 5 GHz.
 - `ttl`: `1` when the kernel has the TTL target that `-T` needs.
-- `mac`: the phone's factory Wi-Fi MAC, which the app offers for `-m`. Empty when it cannot be
-  read.
+- `mac`: the phone's factory Wi-Fi MAC, for `-m`. Empty when it cannot be read.
 
 ## block, unblock, blocked
 

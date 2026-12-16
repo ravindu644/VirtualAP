@@ -192,7 +192,7 @@ int cmd_interfaces(struct vap_opts *o) {
 }
 
 /* What the app greys out or offers: 5 GHz widths beyond 20 MHz, the TTL fix,
- * the factory MAC for Static MAC mode. */
+ * and the factory MAC, for -m. */
 int cmd_caps(struct vap_opts *o) {
   struct phy_info phy;
   char mac[18];

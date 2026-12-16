@@ -23,8 +23,7 @@ data class APConfig(
     val wifiAwake: Boolean = false,  // the Wi-Fi driver kept out of screen-off suspend mode
     val containerMode: Boolean = false,
     val containerName: String = "",
-    val macMode: String = "random",  // random | persistent | static, managed mode only
-    val gatewayMac: String = "",     // the MAC persistent and static send
+    val gatewayMac: String = "",     // managed mode only, blank = a random one on every start
     val ip6Gateway: String = ""      // managed mode: the LAN's IPv6 gateway, blank = the container's own
 ) {
     /** Open needs no passphrase; WPA (WPA-PSK/SAE) passphrases are 8-63 bytes, as the engine counts. */
@@ -33,20 +32,14 @@ data class APConfig(
     /** 802.11 gives a network name 32 bytes, which Sinhala fills in about 10 letters. */
     fun ssidFits(): Boolean = ssid.toByteArray().size <= 32
 
-    /** Random mode sends no MAC; the other two need one the kernel will take. */
-    fun macValid(): Boolean = macMode == "random" || isValidMac(gatewayMac)
-
     /** Everything the engine will reject on its own, checked before we shell out. */
     fun isValid(): Boolean =
         ssid.isNotBlank() && ssidFits() && passwordValid() && (ssid + password).none { it == '\n' || it == '\r' } &&
             (gateway.isBlank() || isValidIpv4(gateway)) && isValidDnsList(dnsServers) &&
-            (!containerMode || (containerName.isNotBlank() && macValid() &&
+            (!containerMode || (containerName.isNotBlank() && (gatewayMac.isBlank() || isValidMac(gatewayMac)) &&
                 (ip6Gateway.isBlank() || isValidIp6Gateway(ip6Gateway))))
 
-    /**
-     * ap.conf, KEY='value' per line. The engine and the boot module read it; MAC_MODE is the
-     * app's own, and the engine skips a key it does not know.
-     */
+    /** ap.conf, KEY='value' per line. The engine and the boot module read it. */
     fun toConf(): String = listOf(
         "PHY_IFACE" to phyIface,
         "UPSTREAM" to upstream,
@@ -64,8 +57,8 @@ data class APConfig(
         "IPV6" to ipv6.flag(),
         "WIFI_AWAKE" to wifiAwake.flag(),
         "CONTAINER" to if (containerMode) containerName else "",
-        "GW_MAC" to if (macMode == "random") "" else gatewayMac,
-        "MAC_MODE" to macMode,
+        // Routed mode hides the field, so a half-typed one can still be here.
+        "GW_MAC" to if (isValidMac(gatewayMac)) gatewayMac else "",
         "IP6_GW" to ip6Gateway
     ).joinToString("") { (key, value) -> "$key=${Backend.quote(value)}\n" }
 
@@ -82,7 +75,6 @@ data class APConfig(
             fun bool(key: String, default: Boolean) = conf[key]?.let { it == "1" } ?: default
             val band = str("BAND", defaults.band)
             val container = str("CONTAINER", "")
-            val mac = str("GW_MAC", "")
             return APConfig(
                 phyIface = str("PHY_IFACE", defaults.phyIface),
                 upstream = str("UPSTREAM", defaults.upstream),
@@ -102,9 +94,7 @@ data class APConfig(
                 wifiAwake = bool("WIFI_AWAKE", defaults.wifiAwake),
                 containerMode = container.isNotEmpty(),
                 containerName = container,
-                // A file from before MAC_MODE: a kept MAC is what persistent means.
-                macMode = str("MAC_MODE", if (mac.isEmpty()) "random" else "persistent"),
-                gatewayMac = mac,
+                gatewayMac = str("GW_MAC", ""),
                 ip6Gateway = str("IP6_GW", "")
             )
         }

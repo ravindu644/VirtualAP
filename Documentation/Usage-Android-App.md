@@ -86,23 +86,18 @@ clients never connect or get no address. If that happens, go back to **WPA2-Pers
   get addresses in its /64. Blank lets the container pick, from its own private prefix.
 - **DNS Servers**: the servers VirtualAP asks for clients, separated by commas. Blank means
   `1.1.1.1` and `8.8.8.8`. Hidden with a container, which runs its own.
-- **Gateway MAC**: with a container only, the hardware address clients see for their router, from
-  the table below. **MAC address** under it shows the one in use while the hotspot runs, and takes
-  your own for **Random once** and **Static MAC**.
+- **Gateway MAC**: with a container only, the hardware address clients see for their router. Blank
+  means a new random one on every start, so devices see a new network each time. The refresh button
+  fills in a random one that is kept, or type your own. While the hotspot runs it shows the one in
+  use.
 - **Hide SSID**: the network stays out of Wi-Fi lists, and devices join by typing its name.
 - **Protected Management Frames**: **WPA2-Personal** only, since WPA3 turns it on itself. Guards
   against fake disconnect messages; leave it off if older devices fail to connect.
 - **TTL fix**: sends clients' traffic the way the phone's own leaves, so the carrier cannot tell
   it is tethered. Grey, with **Not supported by this kernel**, on a kernel that cannot do it.
   [The TTL fix](How-It-Works.md#the-ttl-fix) has the details.
-- **IPv6**: on by default. Gives clients IPv6 when the upstream has it. Hidden with a container,
-  which runs its own.
-
-| Gateway MAC | What you get |
-|---|---|
-| **Random every start** | The default. A new address on every start, so devices see a new network each time |
-| **Random once** | Picked at random once and kept, so devices see the same network every time. You can type your own |
-| **Static MAC** | Starts as the phone's own Wi-Fi MAC. You can type your own |
+- **Enable IPv6**: on by default. Gives clients IPv6 when the upstream has it. Hidden with a
+  container, which runs its own.
 
 ## Devices
 
