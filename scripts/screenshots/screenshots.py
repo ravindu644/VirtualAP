@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""
+Take the app guide's screenshots from a phone over USB ADB, cover what is private, and draw a
+plain status bar over the phone's own.
+
+    python3 scripts/screenshots/screenshots.py                  # what the hotspot's state allows
+    python3 scripts/screenshots/screenshots.py 01-main 05-qr    # only these
+    python3 scripts/screenshots/screenshots.py --out /tmp/shots
+
+Set the phone up first: the app installed, in English and dark, on its default Broccoli palette,
+with an OpenWrt container as the upstream. Then run it twice:
+
+  hotspot running, one device joined   01-main to 06-logs
+  hotspot stopped                      07-settings, whose Keep Wi-Fi awake is grey while it runs
+
+It only taps inside the app and changes no setting. Every MAC address and the Wi-Fi password are
+covered, and the QR code is replaced with noise: blurring it would still let a guessed password be
+checked against it. Look at the pictures before committing them all the same.
+
+Writes Documentation/resources/gallery. Needs adb with root on the phone, Chromium or Chrome on
+PATH (or CHROME_BIN), and a network connection for Google Fonts. Run readme_hero.py afterwards,
+the README hero shows 01-main.png.
+"""
+
+import argparse
+import base64
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from collections import namedtuple
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+GALLERY = os.path.join(ROOT, "Documentation/resources/gallery")
+STRINGS = os.path.join(ROOT, "Android/app/src/main/res/values/strings.xml")
+PKG = "com.virtualap.app"
+VIRTUALAP = "/data/local/virtualap/bin/virtualap"
+DUMP = "/data/local/tmp/virtualap-ui.xml"
+MAC = re.compile(r"\b[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}\b")
+
+Node = namedtuple("Node", "text cls x0 y0 x1 y1")
+
+
+def die(msg):
+    sys.exit(f"error: {msg}")
+
+
+# Chromium, shared with luci.py and readme_hero.py
+
+def chromium():
+    for n in (os.environ.get("CHROME_BIN"), "chromium", "chromium-browser", "google-chrome",
+              "google-chrome-stable", "chrome"):
+        if n and shutil.which(n):
+            return shutil.which(n)
+    die("needs Chromium or Chrome on PATH, or CHROME_BIN")
+
+
+def render(url, png, width, height, flag="--virtual-time-budget=10000"):
+    """Headless Chromium screenshot. The virtual time budget lets the web fonts arrive first."""
+    if os.path.exists(png):
+        os.remove(png)
+    with tempfile.TemporaryDirectory() as profile:
+        subprocess.run([chromium(), "--headless=new", "--hide-scrollbars", f"--window-size={width},{height}",
+                        f"--user-data-dir={profile}", "--force-device-scale-factor=1",
+                        flag, f"--screenshot={png}", url],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not os.path.exists(png):
+        die(f"Chromium wrote no {png}")
+
+
+# The phone
+
+def adb(*args):
+    r = subprocess.run(["adb", *args], capture_output=True)
+    if r.returncode:
+        die(f"adb {args[0]}: {r.stderr.decode(errors='replace').strip() or 'failed'}")
+    return r.stdout
+
+
+def shell(cmd):
+    return adb("shell", cmd).decode(errors="replace")
+
+
+def string(name):
+    """The English text of a label, so a renamed one is still found."""
+    for e in ET.parse(STRINGS).getroot().iter("string"):
+        if e.get("name") == name:
+            return e.text.replace("\\'", "'")
+    die(f"strings.xml has no {name}")
+
+
+def touch(cmd):
+    """An input event, only while the app is in front: a tap must never land in another app."""
+    if not re.search(r"mCurrentFocus=.*\b" + re.escape(PKG) + "/", shell("dumpsys window")):
+        die("VirtualAP is not in front on the phone, so nothing was tapped")
+    shell("input " + cmd)
+
+
+def nodes():
+    """Everything on screen that has a text or a description, top to bottom as the app has it."""
+    xml = shell(f"rm -f {DUMP}; uiautomator dump {DUMP} >/dev/null 2>&1; cat {DUMP}; rm -f {DUMP}")
+    if "<hierarchy" not in xml:
+        die("uiautomator gave no dump. Another automation tool may be holding it")
+    out = []
+    for e in ET.fromstring(xml[xml.index("<"):]).iter("node"):
+        text = e.get("text") or e.get("content-desc")
+        if text:
+            out.append(Node(text, e.get("class").split(".")[-1], *map(int, re.findall(r"\d+", e.get("bounds")))))
+    return out
+
+
+def find(text, screen=None):
+    return next((n for n in (nodes() if screen is None else screen) if n.text == text), None)
+
+
+def tap(name):
+    n = find(string(name))
+    if not n:
+        die(f"no '{string(name)}' on screen")
+    touch(f"tap {(n.x0 + n.x1) // 2} {(n.y0 + n.y1) // 2}")
+    time.sleep(3)
+
+
+class Phone:
+    def __init__(self):
+        self.width, self.height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+        self.dp = int(re.findall(r"\d+", shell("wm density"))[-1]) / 160
+
+    def drag(self, dy, ms=1200):
+        """Slow enough that the page stops where the finger does. Positive scrolls down the page."""
+        x, mid = self.width // 2, self.height * 11 // 20
+        touch(f"swipe {x} {mid + dy // 2} {x} {mid - dy // 2} {ms}")
+        time.sleep(1.5)
+
+    def fling(self, way):
+        for _ in range(3):
+            self.drag(way * self.height // 2, 200)
+
+
+# The shots. Each leaves the screen ready, and says whether Back has to close something after it
+
+def main_top(phone):
+    phone.fling(-1)
+
+
+def main_options(phone):
+    phone.fling(-1)
+    phone.drag(px(phone, 523))
+    # Stop above the Gateway MAC field rather than show a slice of it
+    while find(string("gateway_mac_label")):
+        phone.drag(-px(phone, 44))
+
+
+def advanced(phone):
+    phone.fling(1)
+
+
+def devices(phone):
+    phone.fling(-1)
+    tap("clients_label")
+    return True
+
+
+def qr(phone):
+    phone.fling(-1)
+    tap("qr_title")
+    return True
+
+
+def logs(phone):
+    phone.fling(-1)
+    tap("view_logs")
+    return True
+
+
+def settings(phone):
+    tap("settings_title")
+    return True
+
+
+def px(phone, dp):
+    return round(dp * phone.dp)
+
+
+RUNNING = {"01-main": main_top, "02-main-options": main_options, "03-advanced": advanced,
+           "04-devices": devices, "05-qr": qr, "06-logs": logs}
+STOPPED = {"07-settings": settings}
+
+
+# What to cover
+
+def covers(screen, phone):
+    """The boxes over private values, as (x, y, width, height), and the QR code's, if it is up."""
+    boxes, code = [], None
+    pad = phone.dp * 2
+    for n in screen:
+        m = MAC.search(n.text)
+        if not m:
+            continue
+        if n.cls == "EditText":
+            # The node is the whole field. Its text starts after the 48dp icon, on the button's line
+            button = find(string("gateway_mac_generate"), screen)
+            if not button:
+                die("a MAC field is only partly on screen, so it cannot be covered")
+            mid = (button.y0 + button.y1) / 2
+            boxes.append((n.x0 + 49 * phone.dp, mid - 15 * phone.dp, 140 * phone.dp, 30 * phone.dp))
+            continue
+        # One line of monospace. A line cut off at the edge reports the width that shows, so the
+        # widest letter of the lines beside it is the real one
+        letter = max((o.x1 - o.x0) / len(o.text) for o in screen if o.x0 == n.x0 and len(o.text) >= 17)
+        boxes.append((n.x0 + m.start() * letter - pad, n.y0 - pad / 2,
+                      (m.end() - m.start()) * letter + 2 * pad, n.y1 - n.y0 + pad))
+    hint = find(string("qr_scan_hint"), screen)
+    if hint:
+        # The network's name is under the code, and its password under the name
+        below = [n for n in screen if n.y0 > hint.y1]
+        name, secret = below[0], below[1:]
+        side = 220 * phone.dp
+        code = ((phone.width - side) / 2, (hint.y1 + name.y0 - side) / 2, side)
+        boxes += [(n.x0 - 4 * pad, n.y0 - pad, n.x1 - n.x0 + 8 * pad, n.y1 - n.y0 + 2 * pad) for n in secret]
+    return boxes, code
+
+
+# The bar is the one on Droidspaces' release poster, in the app's dp. The clock, the signal and the
+# battery are drawn, the colour behind them is the capture's own, which a sheet's scrim dims.
+# shortcut: light text, so dark theme captures only. Pick by the sampled colour to take light ones.
+FRAME = """<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@700&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons&display=block" rel="stylesheet">
+<style>
+body{margin:0;overflow:hidden;position:relative;width:{{width}}px;height:{{height}}px}
+img{display:block}
+.box{position:absolute;background:#000}
+canvas{position:absolute;image-rendering:pixelated}
+.status{position:absolute;left:0;top:0;width:{{width_dp}}px;height:42px;transform:scale({{dp}});transform-origin:0 0;
+  display:flex;align-items:center;justify-content:space-between;padding:12px 22px 0 31px;box-sizing:border-box;
+  font:700 16.5px Roboto,sans-serif;letter-spacing:.2px;color:#DFE4DD}
+.status .r{display:flex;align-items:center;gap:3px}
+.status i{font:normal 19px/1 'Material Icons';font-feature-settings:'liga';letter-spacing:normal}
+.batt{margin-left:5px;width:30px;height:16px;border-radius:6px;background:#DFE4DD;font-size:11.5px;display:flex;align-items:center;justify-content:center}
+</style></head><body>
+<img id="shot" src="data:image/png;base64,{{shot}}">
+<div class="status"><span>12:00</span><span class="r"><i>wifi</i><i>signal_cellular_alt</i><span class="batt">100</span></span></div>
+{{boxes}}
+<script>
+const shot = document.getElementById('shot');
+shot.decode().then(() => {
+  const c = document.createElement('canvas').getContext('2d');
+  c.drawImage(shot, 0, 0);
+  // A canvas is 300x150 unless told otherwise, enough for a pixel left of the clock
+  const back = `rgb(${c.getImageData(20, 60, 1, 1).data.slice(0, 3).join()})`;
+  document.querySelector('.status').style.background = back;
+  document.querySelector('.batt').style.color = back;
+});
+const code = document.getElementById('code');
+if (code) {
+  const c = code.getContext('2d');
+  // Always the same made-up greys, nothing of the real code
+  for (let i = 0, r = 7; i < 256; i++) {
+    r = r * 16807 % 2147483647;
+    c.fillStyle = `hsl(0 0% ${25 + r % 60}%)`;
+    c.fillRect(i % 16, i >> 4, 1, 1);
+  }
+}
+</script></body></html>"""
+
+
+def frame(raw, png, phone, boxes=(), code=None):
+    """Write the capture to png with the drawn status bar and the covers on it."""
+    html = "".join(f'<div class="box" style="left:{x:.0f}px;top:{y:.0f}px;width:{w:.0f}px;height:{h:.0f}px"></div>'
+                   for x, y, w, h in boxes)
+    if code:
+        x, y, side = code
+        html += (f'<canvas id="code" width="16" height="16" '
+                 f'style="left:{x:.0f}px;top:{y:.0f}px;width:{side:.0f}px;height:{side:.0f}px"></canvas>')
+    page = FRAME
+    for k, v in {"width": phone.width, "height": phone.height, "dp": phone.dp, "width_dp": phone.width / phone.dp,
+                 "boxes": html, "shot": base64.b64encode(raw).decode()}.items():
+        page = page.replace("{{" + k + "}}", str(v))
+    with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as f:
+        f.write(page)
+        f.flush()
+        render("file://" + f.name, png, phone.width, phone.height)
+
+
+def main():
+    shots = {**RUNNING, **STOPPED}
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("shot", nargs="*", help=f"default: what the hotspot's state allows. One of: {', '.join(shots)}")
+    ap.add_argument("--out", default=GALLERY, help="default: Documentation/resources/gallery")
+    a = ap.parse_args()
+    for s in a.shot:
+        if s not in shots:
+            die(f"no shot '{s}'. Shots: {', '.join(shots)}")
+
+    status = dict(line.split("=", 1) for line in shell("su -c " + shlex.quote(VIRTUALAP + " status")).split("\n")
+                  if "=" in line)
+    if "running" not in status:
+        die("no answer from virtualap on the phone. Is the app set up, and does adb have root?")
+    running = status["running"].strip() == "1"
+    todo = a.shot or list(RUNNING if running else STOPPED)
+    if not running and any(s in RUNNING for s in todo):
+        die("start the hotspot first, 01 to 06 show it running")
+    if "04-devices" in todo and status.get("clients", "0").strip() == "0":
+        die("join a device first, the Devices sheet opens only with one")
+
+    phone = Phone()
+    os.makedirs(a.out, exist_ok=True)
+    shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    time.sleep(4)
+    for s in todo:
+        opened = shots[s](phone)
+        raw = adb("exec-out", "screencap", "-p")
+        boxes, code = covers(nodes(), phone)
+        if opened:
+            touch("keyevent KEYCODE_BACK")
+            time.sleep(1.5)
+        png = os.path.join(os.path.abspath(a.out), s + ".png")
+        frame(raw, png, phone, boxes, code)
+        print(f"{os.path.relpath(png)}  {len(boxes)} covered{', QR code replaced' if code else ''}")
+    if not a.shot:
+        print("Now stop the hotspot and run it again for " + ", ".join(STOPPED) if running
+              else "Start the hotspot, join a device and run it again for 01 to 06")
+
+
+if __name__ == "__main__":
+    main()

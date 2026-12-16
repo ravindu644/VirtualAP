@@ -86,7 +86,8 @@ maps and sizes that do not work as prose; elsewhere a list or a paragraph. A doc
 done when every relative link and anchor resolves, `grep -c '—'` finds none, every label and
 option named matches the source, and a label or option renamed in code is renamed on its page
 in the same commit. Screenshots live in `Documentation/resources/` with private values
-blacked out.
+blacked out: `scripts/screenshots/` takes them, `scripts/readme-hero/` renders the README hero from
+them, and each script's `--help` or first lines say how. A UI change retakes what it changed.
 
 ## UI changes
 

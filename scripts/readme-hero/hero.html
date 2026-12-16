@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- The README hero, rendered by readme_hero.py -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=block">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#0F1511;font-family:'IBM Plex Sans',sans-serif;color:#DFE4DD}
+.left{position:absolute;left:120px;top:120px;width:900px}
+h1{font-size:112px;line-height:1.0;font-weight:600;letter-spacing:-3px}
+h1 em{font-style:normal;color:#95D5A8}
+p{width:800px;margin-top:52px;font-size:37px;line-height:1.36;color:#C0C9BF;opacity:.85;font-weight:400}
+.pills{margin-top:48px;display:flex;flex-wrap:wrap;gap:16px;width:800px}
+.pill{font-size:29px;font-weight:500;padding:16px 28px;border-radius:999px;border:2px solid rgba(65,73,66,.9);background:#1C211D}
+.pill.on{background:#95D5A8;color:#00391D;border-color:#95D5A8}
+.brand{position:absolute;left:120px;bottom:62px;display:flex;align-items:center;gap:22px;font-size:38px;font-weight:600}
+.brand span{font-weight:400;color:#C0C9BF;opacity:.75;margin-left:14px;font-size:34px}
+.blob{position:absolute;right:-160px;top:40px;width:1060px;height:1160px;background:#1C2E22;border-radius:46% 54% 40% 60% / 38% 42% 58% 62%}
+.flower{position:absolute;left:955px;top:770px;width:190px;height:190px;z-index:0}
+.win{z-index:1;position:absolute;left:1015px;top:120px;width:760px;border-radius:22px;overflow:hidden;border:2px solid #2F3830;background:#262626;box-shadow:none}
+.bar{position:relative;height:46px;background:#1C211D;display:flex;align-items:center;gap:10px;padding:0 20px;font-size:20px;color:#C0C9BF}
+.dot{width:13px;height:13px;border-radius:50%;background:#414942}
+.url{position:absolute;left:50%;transform:translateX(-50%);background:#0F1511;border-radius:999px;padding:5px 18px;font-size:19px;opacity:.85}
+.win img{display:block;width:760px}
+.phone{z-index:2;position:absolute;left:1350px;top:300px;width:470px;padding:16px;background:#0A0F0B;border-radius:64px;border:3px solid #353B36}
+.phone img{display:block;width:100%;border-radius:50px}
+</style></head><body>
+<div class="blob"></div>
+<svg class="flower" viewBox="0 0 100 100" style="background:none"><g fill="#A3CDDA"><circle cx="80.0" cy="50.0" r="18"/><circle cx="73.0" cy="69.3" r="18"/><circle cx="55.2" cy="79.5" r="18"/><circle cx="35.0" cy="76.0" r="18"/><circle cx="21.8" cy="60.3" r="18"/><circle cx="21.8" cy="39.7" r="18"/><circle cx="35.0" cy="24.0" r="18"/><circle cx="55.2" cy="20.5" r="18"/><circle cx="73.0" cy="30.7" r="18"/><circle cx="50" cy="50" r="34"/></g></svg>
+<div class="win"><div class="bar"><i class="dot" style="background:#FF5F57"></i><i class="dot" style="background:#FEBC2E"></i><i class="dot" style="background:#28C840"></i><span class="url">192.168.42.1/cgi-bin/luci</span></div><img src="../../Documentation/resources/openwrt/02-luci-interfaces.png"></div>
+<div class="phone"><img src="../../Documentation/resources/gallery/01-main.png"></div>
+<div class="left">
+<h1>Your phone,<br>a <em>real</em> router.</h1>
+<p>VirtualAP turns your phone's Wi-Fi into an access point and hands it to OpenWrt, running in Droidspaces on the phone's own kernel.</p>
+<div class="pills"><div class="pill on">OpenWrt and LuCI</div><div class="pill">Firewall</div><div class="pill">Port forwards</div><div class="pill">AdGuard Home</div><div class="pill">Pi-hole</div><div class="pill">Shares your VPN</div></div>
+</div>
+<div class="brand"><svg width="58" height="58" viewBox="0 0 24 24"><path fill="#95D5A8" d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>VirtualAP<span>github.com/ravindu644/VirtualAP</span></div>
+</body></html>

@@ -352,7 +352,7 @@ phone is needed; built for the phone and run there as root, they also exercise t
 `ip_tables`.
 
 CI builds `hostapd` and `dnsmasq` for each arch on an ARM runner, cached on the
-`externals/` and `scripts/` trees. The APK job then fetches Droidspaces' published musl
+`externals/` tree and the two build scripts. The APK job then fetches Droidspaces' published musl
 toolchains (checked against their sha256 and cached on their release URL), runs
 `make aarch64 armhf` with warnings as errors, then `make check` as root, and builds the APK
 with JDK 17. Root, because the runner refuses a plain user the user namespace, and the netlink

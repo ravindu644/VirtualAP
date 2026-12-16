@@ -14,3 +14,5 @@ Android/build/
 Android/app/build/
 *.keystore
 Android/local.properties
+# The docs scripts import each other
+__pycache__/
