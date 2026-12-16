@@ -205,7 +205,6 @@ destructive dialog copies Droidspaces' `error` confirm back.
 | Inline with `bodySmall` text | 16 |
 | Dialog header | 24 |
 | Setup hero glyph | 96, inside the 240 hero |
-| Status dot | 6 |
 
 Anything tappable is at least **48dp**. That is an accessibility floor, not a style preference,
 and it is the one rule in this file that a design argument does not get to override.
