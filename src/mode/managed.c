@@ -19,6 +19,7 @@
 #include <strings.h>
 #include <sys/ioctl.h>
 #include <sys/mount.h>
+#include <sys/random.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/vfs.h>
@@ -407,8 +408,15 @@ static int plug(const struct vap_opts *o, pid_t pid, struct nl *nl,
   }
   link_del(nl, VAP_VETH_HOST);
   uint8_t bytes[6];
-  const uint8_t *fixed = gw_mac(o->gw_mac, bytes);
-  if (link_add_veth(nl, VAP_VETH_HOST, VAP_PORT, fd, fixed, VAP_MTU) < 0) {
+  const uint8_t *fixed = gw_mac(o->gw_mac, bytes), *port_mac = fixed;
+  /* Ours and not the kernel's: udev in a systemd container swaps a MAC the
+   * kernel picked for one of its own, the same on every start, and status
+   * would keep showing the one it replaced. It leaves a MAC we set alone. */
+  if (!fixed && getrandom(bytes, sizeof(bytes), 0) == sizeof(bytes)) {
+    bytes[0] = (bytes[0] & 0xfc) | 0x02; /* unicast, locally administered */
+    port_mac = bytes;
+  }
+  if (link_add_veth(nl, VAP_VETH_HOST, VAP_PORT, fd, port_mac, VAP_MTU) < 0) {
     vap_error("Failed to create the veth pair into container '%s'.",
               o->container);
     close(fd);
