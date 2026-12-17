@@ -23,11 +23,13 @@ p{width:800px;margin-top:52px;font-size:37px;line-height:1.36;color:#C0C9BF;opac
 .win img{display:block;width:760px}
 .phone{z-index:2;position:absolute;left:1350px;top:300px;width:470px;padding:16px;background:#0A0F0B;border-radius:64px;border:3px solid #353B36}
 .phone img{display:block;width:100%;border-radius:50px}
+/* The camera, as on Droidspaces' release poster, on the line of the status bar's clock */
+.hole{position:absolute;left:50%;top:30px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#05070a}
 </style></head><body>
 <div class="blob"></div>
 <svg class="flower" viewBox="0 0 100 100" style="background:none"><g fill="#A3CDDA"><circle cx="80.0" cy="50.0" r="18"/><circle cx="73.0" cy="69.3" r="18"/><circle cx="55.2" cy="79.5" r="18"/><circle cx="35.0" cy="76.0" r="18"/><circle cx="21.8" cy="60.3" r="18"/><circle cx="21.8" cy="39.7" r="18"/><circle cx="35.0" cy="24.0" r="18"/><circle cx="55.2" cy="20.5" r="18"/><circle cx="73.0" cy="30.7" r="18"/><circle cx="50" cy="50" r="34"/></g></svg>
 <div class="win"><div class="bar"><i class="dot" style="background:#FF5F57"></i><i class="dot" style="background:#FEBC2E"></i><i class="dot" style="background:#28C840"></i><span class="url">192.168.42.1/cgi-bin/luci</span></div><img src="../../Documentation/resources/openwrt/02-luci-interfaces.png"></div>
-<div class="phone"><img src="../../Documentation/resources/gallery/01-main.png"></div>
+<div class="phone"><img src="../../Documentation/resources/gallery/01-main.png"><div class="hole"></div></div>
 <div class="left">
 <h1>Your phone,<br>a <em>real</em> router.</h1>
 <p>VirtualAP turns your phone's Wi-Fi into an access point and hands it to OpenWrt, running in Droidspaces on the phone's own kernel.</p>
