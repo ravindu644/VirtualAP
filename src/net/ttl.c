@@ -45,8 +45,10 @@
 #define VAP_TC_PROBE_HANDLE 0x56415050u
 #define VAP_TC_PARENT TC_H_MAKE(TC_H_CLSACT, TC_H_MIN_INGRESS)
 
-/* Stack slot for the copied IPv4 (20 B) or IPv6 (40 B) header. */
+/* Stack slot for the copied IPv4 (20 B) or IPv6 (40 B) header, plus 1 byte
+ * below it for the ICMPv6 type when hop_limit == 255. */
 #define HDR_OFF (-40)
+#define ICMP_TYPE_OFF (-44)
 
 #define INSN(c, d, s, o, i)                                                    \
   ((struct bpf_insn){                                                          \
@@ -235,11 +237,24 @@ int ttl_bpf_build(const char *src4, const char *src6, int l2_off,
     jump_out(&b, BPF_JMP_IMM(BPF_JLE, BPF_REG_1, 1, 0));
     jump_out(&b, BPF_JMP_IMM(BPF_JEQ, BPF_REG_1, TTL_INGRESS, 0));
 
-    /* RFC 4861: ICMPv6 NDP mandates hop_limit == 255; never alter it. */
-    size_t j_not_ndp = emit(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 255, 0));
+    /* RFC 4861: ICMPv6 NDP (types 133..137) mandates hop_limit == 255; leave
+     * those untouched, while forwarded ICMPv6 traffic (e.g. echo with 255)
+     * still gets normalized to 65. */
+    size_t j_not_255 = emit(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 255, 0));
     emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_2, BPF_REG_10, HDR_OFF + 6));
-    jump_out(&b, BPF_JMP_IMM(BPF_JEQ, BPF_REG_2, 58, 0));
-    patch(&b, j_not_ndp, b.n);
+    size_t j_not_icmp6 = emit(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_2, 58, 0));
+    emit(&b, BPF_MOV64_REG(BPF_REG_1, BPF_REG_6));
+    emit(&b, BPF_MOV64_IMM(BPF_REG_2, l2_off + 40));
+    emit(&b, BPF_MOV64_REG(BPF_REG_3, BPF_REG_10));
+    emit(&b, BPF_ALU64_IMM(BPF_ADD, BPF_REG_3, ICMP_TYPE_OFF));
+    emit(&b, BPF_MOV64_IMM(BPF_REG_4, 1));
+    emit(&b, BPF_EMIT_CALL(BPF_FUNC_skb_load_bytes));
+    jump_out(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_0, 0, 0));
+    emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, ICMP_TYPE_OFF));
+    emit(&b, BPF_ALU32_IMM(BPF_SUB, BPF_REG_1, 133));
+    jump_out(&b, BPF_JMP_IMM(BPF_JLE, BPF_REG_1, 4, 0));
+    patch(&b, j_not_255, b.n);
+    patch(&b, j_not_icmp6, b.n);
 
     /* Skip multicast (ff00::/8) and link-local (fe80::/10) destinations. */
     emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 24));
@@ -278,7 +293,9 @@ int ttl_bpf_build(const char *src4, const char *src6, int l2_off,
   size_t out_pc = b.n;
   for (size_t i = 0; i < b.nouts; i++)
     patch(&b, b.outs[i], out_pc);
-  emit(&b, BPF_MOV64_IMM(BPF_REG_0, TC_ACT_OK));
+  /* TC_ACT_UNSPEC continues classification to any higher-priority ingress
+   * filters instead of short-circuiting them as TC_ACT_OK would. */
+  emit(&b, BPF_MOV64_IMM(BPF_REG_0, TC_ACT_UNSPEC));
   emit(&b, BPF_EXIT_INSN());
 
   if (b.n > sizeof(b.insns) / sizeof(b.insns[0]) ||
@@ -475,7 +492,7 @@ bool ttl_bpf_supported(void) {
   if (!lo)
     return false;
   const struct bpf_insn noop[2] = {
-      BPF_MOV64_IMM(BPF_REG_0, TC_ACT_OK),
+      BPF_MOV64_IMM(BPF_REG_0, TC_ACT_UNSPEC),
       BPF_EXIT_INSN(),
   };
   int prog = bpf_load_sched_cls(noop, 2);
@@ -500,26 +517,43 @@ bool ttl_bpf_supported(void) {
   return ok;
 }
 
+/* Track whether this session installed iptables fallback rules (inherited by
+ * the monitor across fork), so a later switch back to eBPF clears them without
+ * forking iptables on the normal eBPF-only path. */
+static bool ipt_used;
+
 bool ttl_supported(void) { return ttl_bpf_supported() || ipt_ttl_supported(); }
 
 void ttl_clear(void) {
   bpf_clear();
   ipt_ttl_clear();
+  ipt_used = false;
 }
 
 int ttl_apply(const char *iface, const char *src4, const char *src6) {
   ttl_clear();
   if (bpf_apply(iface, src4, src6) == 0)
     return TTL_BPF;
-  if (ipt_ttl_apply(src4, src6) == 0)
+  if (ipt_ttl_apply(src4, src6) == 0) {
+    ipt_used = true;
     return TTL_IPT;
+  }
   return -1;
 }
 
 int ttl_refresh(const char *iface, const char *src4, const char *src6) {
   /* Atomic in-place filter swap on eBPF leaves IPv4 fixed throughout. */
-  if (bpf_apply(iface, src4, src6) == 0)
+  if (bpf_apply(iface, src4, src6) == 0) {
+    if (ipt_used) {
+      ipt_ttl_clear();
+      ipt_used = false;
+    }
     return TTL_BPF;
+  }
   bpf_clear();
-  return ipt_ttl_refresh(src4, src6) == 0 ? TTL_IPT : -1;
+  if (ipt_ttl_refresh(src4, src6) == 0) {
+    ipt_used = true;
+    return TTL_IPT;
+  }
+  return -1;
 }

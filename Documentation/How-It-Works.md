@@ -195,7 +195,7 @@ host interface carrying `172.28.0.0/16`) have their TTL or hop limit set to 65 s
 kernel's routing decrement puts 64 on the wire, with IPv4 header checksums updated
 incrementally via `bpf_l3_csum_replace`. Packets with TTL or hop limit 1 or less
 (traceroute), local subnet, multicast, broadcast, link-local and RFC 4861 ICMPv6 NDP
-(`hop_limit == 255`) traffic are left untouched. Prefix changes replace the TC filter
+(types 133 to 137 with `hop_limit == 255`) traffic are left untouched. Prefix changes replace the TC filter
 atomically in place, and teardown deletes only VirtualAP's handle without removing `clsact`.
 
 When eBPF TC is unavailable (for example an older kernel without `clsact`/`cls_bpf` or a
