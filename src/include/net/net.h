@@ -210,4 +210,26 @@ int upstream_resolve(struct nl *nl, const char *want, struct upstream *up);
  * upstream is the CLAT interface v4-<iface>, which carries no IPv6. */
 const char *upstream_v6_iface(const struct upstream *up);
 
+/* ttl.c: The TTL fix: forwarded packets leave with TTL (hop limit) 64, so
+ * tethered traffic looks like the phone's own to the operator. eBPF TC ingress
+ * first (works on stock GKI kernels without CONFIG_NETFILTER_XT_TARGET_HL),
+ * iptables mangle TTL/HL as fallback. */
+
+enum {
+  TTL_BPF = 1,
+  TTL_IPT = 2,
+};
+
+/* Does this kernel support the TTL fix via eBPF TC or iptables TTL? */
+bool ttl_supported(void);
+/* Remove our eBPF TC filter (by unique handle) and iptables vap_ttl chain. */
+void ttl_clear(void);
+/* iface = ingress interface (AP_IFACE in routed mode, NULL in managed mode to
+ * resolve Droidspaces' host interface from src4). src4 = tethered IPv4 subnet,
+ * src6 = IPv6 subnet or NULL. Returns TTL_BPF, TTL_IPT, or -1. */
+int ttl_apply(const char *iface, const char *src4, const char *src6);
+/* Update for a new IPv6 source prefix (or container replug) without leaving
+ * IPv4 unfixed in between. Returns TTL_BPF, TTL_IPT, or -1. */
+int ttl_refresh(const char *iface, const char *src4, const char *src6);
+
 #endif

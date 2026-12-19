@@ -18,7 +18,6 @@
 
 #include "cli/cli.h"
 #include "core/core.h"
-#include "net/ipt/ipt.h"
 #include "net/net.h"
 #include "radio/radio.h"
 #include "virtualap.h"
@@ -471,17 +470,20 @@ int ap_state_save(struct state *st, const struct vap_opts *o,
   return 0;
 }
 
-void ap_ttl(const struct vap_opts *o, const char *src4, const char *src6) {
+void ap_ttl(const struct vap_opts *o, const char *iface, const char *src4,
+            const char *src6) {
   /* ttl_apply clears first itself. */
   if (strcmp(o->ttl_fix, "1")) {
     ttl_clear();
     return;
   }
-  if (ttl_apply(src4, src6) == 0)
-    vap_log("  TTL fix : forwarded packets leave with TTL 64");
+  int how = ttl_apply(iface, src4, src6);
+  if (how > 0)
+    vap_log("  TTL fix : forwarded packets leave with TTL 64 (%s)",
+            how == TTL_BPF ? "eBPF" : "iptables");
   else
-    vap_warn("TTL fix is not available: the kernel or iptables lacks the "
-             "TTL target. Continuing without it.");
+    vap_warn("TTL fix is not available: the kernel lacks both eBPF TC and "
+             "the iptables TTL target. Continuing without it.");
 }
 
 void ap_hold_signals(void) {

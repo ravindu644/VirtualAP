@@ -140,9 +140,9 @@ instead. Details: [IPv6](How-It-Works.md#ipv6).
 ### TTL fix
 
 `-T 1` makes the clients' packets leave with TTL 64, the way the phone's own do, for carriers that
-count hotspot devices by TTL. It needs the kernel's TTL target; [`caps`](#caps) prints `ttl=1`
-when it is there, and a start without it carries on without the fix. Details: [The TTL
-fix](How-It-Works.md#the-ttl-fix).
+count hotspot devices by TTL. It uses eBPF TC on modern kernels and falls back to the iptables TTL
+target; [`caps`](#caps) prints `ttl=1` when either works, and a start without them carries on
+without the fix. Details: [The TTL fix](How-It-Works.md#the-ttl-fix).
 
 ## stop
 
@@ -217,7 +217,7 @@ virtualap caps    # reads the -w interface, wlan0 by default
 
 - `ht40`: `1` when the chip can use 40 MHz on 5 GHz.
 - `vht`: `1` when it can use 80 MHz on 5 GHz.
-- `ttl`: `1` when the kernel has the TTL target that `-T` needs.
+- `ttl`: `1` when the kernel supports `-T` (via eBPF TC or the iptables TTL target).
 - `mac`: the phone's factory Wi-Fi MAC, for `-m`. Empty when it cannot be read.
 
 ## block, unblock, blocked

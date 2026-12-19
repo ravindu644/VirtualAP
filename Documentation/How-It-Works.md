@@ -5,11 +5,11 @@ on it, and then works in one of two modes. Everything below is done by `virtuala
 static C binary running as root, built from `src/`; the app only calls its commands, listed in
 the [command line reference](Command-Line.md). It talks to the kernel directly over
 netlink (rtnetlink for links, addresses, routes and rules; nl80211 for the radio) and over
-the raw `ip_tables` socket. It spawns `hostapd` and `dnsmasq`, `iptables` for the TTL fix
-only, and, in managed mode, `droidspaces` to find the container and run the OpenWrt setup
-in it. Which containers are running, the list the app offers for managed mode, the app
-asks Droidspaces itself (`droidspaces show --json`, or `show --format` on a release from
-before `--json`).
+the raw `ip_tables` socket. It spawns `hostapd` and `dnsmasq`, `iptables` only as a fallback
+when eBPF TC is unavailable for the TTL fix, and, in managed mode, `droidspaces` to find the
+container and run the OpenWrt setup in it. Which containers are running, the list the app offers
+for managed mode, the app asks Droidspaces itself (`droidspaces show --json`, or `show --format`
+on a release from before `--json`).
 
 ## Routed mode ("Interface" in the app)
 
@@ -183,13 +183,27 @@ still in the namespace it was plugged into.
 ## The TTL fix
 
 With `-T 1`, forwarded packets leave with TTL 64 (hop limit 64 for IPv6), so to the
-operator they look like the phone's own. The rules live in a mangle chain of their own,
-`vap_ttl`, matched in `FORWARD` on the clients' source subnet, or in managed mode on
-Droidspaces' NAT subnets, since the container NATs the clients before the host sees them.
-`FORWARD` only sees forwarded packets after the kernel took its hop off. The backend probes for the kernel's TTL target
-(`CONFIG_NETFILTER_XT_TARGET_HL`) by adding the real rule in a chain nothing jumps to; the
-app greys the option out when the probe fails. These are the only rules still written by
-the `iptables` binary.
+operator they look like the phone's own.
+
+The primary path is a small eBPF TC ingress program (`BPF_PROG_TYPE_SCHED_CLS`, emitted as
+bytecode directly by `net/ttl.c` with no external tools or libraries) attached under a
+`clsact` qdisc with a unique priority and handle. Stock Android GKI kernels ship
+`CONFIG_BPF_SYSCALL`, `CONFIG_NET_CLS_ACT`, `CONFIG_NET_SCH_INGRESS` and
+`CONFIG_NET_CLS_BPF`, so this works without rebuilding the kernel. At ingress, packets from
+the clients' source subnet (or Droidspaces' NAT subnets in managed mode, attached to the
+host interface carrying `172.28.0.0/16`) have their TTL or hop limit set to 65 so the
+kernel's routing decrement puts 64 on the wire, with IPv4 header checksums updated
+incrementally via `bpf_l3_csum_replace`. Packets with TTL or hop limit 1 or less
+(traceroute), local subnet, multicast, broadcast, link-local and RFC 4861 ICMPv6 NDP
+(types 133 to 137 with `hop_limit == 255`) traffic are left untouched. Prefix changes replace the TC filter
+atomically in place, and teardown deletes only VirtualAP's handle without removing `clsact`.
+
+When eBPF TC is unavailable (for example an older kernel without `clsact`/`cls_bpf` or a
+managed-mode topology with no matching host interface), the engine falls back to `iptables`
+mangle rules in a `vap_ttl` chain jumped from `FORWARD`, using `TTL` (`--ttl-set 64`) and
+`HL` (`--hl-set 64`), which need `CONFIG_NETFILTER_XT_TARGET_HL`. `caps` probes eBPF TC
+first (loading the real bytecode and testing `clsact` attach with a no-op program on `lo`)
+and then the iptables target; the app greys the option out when neither works.
 
 ## The radio
 

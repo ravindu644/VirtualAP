@@ -12,6 +12,7 @@
 #include "core/core.h"
 #include "mode/mode.h"
 #include "net/ipt/ipt.h"
+#include "net/net.h"
 #include "virtualap.h"
 
 /* r into run.state. The values a stop restores are the ones from before the
@@ -96,7 +97,7 @@ static void ipv6_apply(struct nl *nl, const struct vap_opts *o,
    * refused it at the start refuses it again here, quietly: the start said
    * so already. */
   if (!strcmp(o->ttl_fix, "1"))
-    ttl_refresh(r->net.net, r->v6.mode ? r->v6.net : NULL);
+    ttl_refresh(AP_IFACE, r->net.net, r->v6.mode ? r->v6.net : NULL);
 }
 
 void ipv6_off(struct nl *nl, const struct vap_opts *o, struct routed *r,
