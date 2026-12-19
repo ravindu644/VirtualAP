@@ -471,13 +471,13 @@ int ap_state_save(struct state *st, const struct vap_opts *o,
 }
 
 void ap_ttl(const struct vap_opts *o, const char *iface, const char *src4,
-            const char *src6) {
+            const char *src6, const char *local6) {
   /* ttl_apply clears first itself. */
   if (strcmp(o->ttl_fix, "1")) {
     ttl_clear();
     return;
   }
-  int how = ttl_apply(iface, src4, src6);
+  int how = ttl_apply(iface, src4, src6, local6);
   if (how > 0)
     vap_log("  TTL fix : forwarded packets leave with TTL 64 (%s)",
             how == TTL_BPF ? "eBPF" : "iptables");

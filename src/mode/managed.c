@@ -485,7 +485,7 @@ int managed_replug(const struct vap_opts *o, pid_t pid) {
     state_save(VAP_STATE, &st);
   }
   if (!strcmp(o->ttl_fix, "1"))
-    ttl_refresh(NULL, DS_NAT_NET, DS_NAT_NET6);
+    ttl_refresh(NULL, DS_NAT_NET, DS_NAT_NET6, DS_NAT_GW6);
   return 0;
 }
 
@@ -576,7 +576,7 @@ int managed_start(const struct vap_opts *o, const struct subnet *lan) {
   vap_log("  LAN     : served by the container (%s)", net.gw);
   /* The container NATs the clients, so their traffic reaches the host from
    * Droidspaces' own NAT subnets. */
-  ap_ttl(o, NULL, DS_NAT_NET, DS_NAT_NET6);
+  ap_ttl(o, NULL, DS_NAT_NET, DS_NAT_NET6, DS_NAT_GW6);
   /* A stop that came during the last steps is still a stop. */
   if (ap_interrupted()) {
     managed_teardown(o->container);

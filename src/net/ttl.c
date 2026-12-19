@@ -114,9 +114,10 @@ static int parse_prefix_u32(int family, const char *cidr, uint32_t *net,
  * TTL / hop limit to 65 on forwarded client traffic while leaving local,
  * multicast, broadcast, traceroute (ttl <= 1) and IPv6 NDP (hop limit 255)
  * packets untouched. Returns instruction count, or -1 on bad input. */
-int ttl_bpf_build(const char *src4, const char *src6, int l2_off,
-                  struct bpf_insn *out, size_t max_insns) {
+int ttl_bpf_build(const char *src4, const char *src6, const char *local6,
+                  int l2_off, struct bpf_insn *out, size_t max_insns) {
   uint32_t net4 = 0, mask4 = 0, net6[4] = {0}, mask6[4] = {0};
+  uint32_t local6_words[4] = {0};
   bool has4 = src4 && *src4;
   bool has6 = src6 && *src6;
   if ((!has4 && !has6) || l2_off < 0 || l2_off > 64)
@@ -125,6 +126,14 @@ int ttl_bpf_build(const char *src4, const char *src6, int l2_off,
     return -1;
   if (has6 && parse_prefix_u32(AF_INET6, src6, net6, mask6) < 0)
     return -1;
+  bool has_local6 = false;
+  if (has6 && local6 && *local6) {
+    struct in6_addr addr;
+    if (inet_pton(AF_INET6, local6, &addr) != 1)
+      return -1;
+    memcpy(local6_words, &addr, sizeof(local6_words));
+    has_local6 = true;
+  }
 
   struct bpf_prog_buf b = {.n = 0, .nouts = 0};
   size_t j_v4 = 0, j_v6 = 0;
@@ -184,7 +193,12 @@ int ttl_bpf_build(const char *src4, const char *src6, int l2_off,
     emit(&b, BPF_ALU32_IMM(BPF_XOR, BPF_REG_1, (int32_t)net4));
     jump_out(&b, BPF_JMP_IMM(BPF_JEQ, BPF_REG_1, 0, 0));
 
-    /* Skip multicast (224.0.0.0/4) and broadcast (240.0.0.0/4, 255/8). */
+    /* Skip IPv4 link-local, multicast and broadcast destinations. */
+    emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 16));
+    size_t j_not_ll4 = emit(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 169, 0));
+    emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_2, BPF_REG_10, HDR_OFF + 17));
+    jump_out(&b, BPF_JMP_IMM(BPF_JEQ, BPF_REG_2, 254, 0));
+    patch(&b, j_not_ll4, b.n);
     emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 16));
     jump_out(&b, BPF_JMP_IMM(BPF_JGE, BPF_REG_1, 224, 0));
 
@@ -264,6 +278,21 @@ int ttl_bpf_build(const char *src4, const char *src6, int l2_off,
     emit(&b, BPF_ALU32_IMM(BPF_AND, BPF_REG_2, 0xc0));
     jump_out(&b, BPF_JMP_IMM(BPF_JEQ, BPF_REG_2, 0x80, 0));
     patch(&b, j_not_ll, b.n);
+
+    if (has_local6) {
+      /* Do not alter packets addressed to the phone's own IPv6 gateway. */
+      size_t local_miss[4];
+      for (int i = 0; i < 4; i++) {
+        emit(&b,
+             BPF_LDX_MEM(BPF_W, BPF_REG_1, BPF_REG_10, HDR_OFF + 24 + i * 4));
+        emit(&b, BPF_ALU32_IMM(BPF_XOR, BPF_REG_1, (int32_t)local6_words[i]));
+        local_miss[i] = emit(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 0, 0));
+      }
+      jump_out(&b, BPF_JMP_A(0));
+      size_t local_continue = b.n;
+      for (int i = 0; i < 4; i++)
+        patch(&b, local_miss[i], local_continue);
+    }
 
     /* saddr in src6. Unlike IPv4, daddr in src6 is not skipped: in shared /64
      * mode clients use off-link forwarding to reach peers on the upstream /64,
@@ -389,13 +418,13 @@ static int iface_l2_off(int ifindex) {
 
 /* Attach our ingress filter to one interface, creating clsact when absent. */
 static int bpf_attach_one(struct nl *nl, int ifindex, const char *src4,
-                          const char *src6) {
+                          const char *src6, const char *local6) {
   int l2 = iface_l2_off(ifindex);
   if (l2 < 0)
     return -1;
   struct bpf_insn insns[128];
-  int n =
-      ttl_bpf_build(src4, src6, l2, insns, sizeof(insns) / sizeof(insns[0]));
+  int n = ttl_bpf_build(src4, src6, local6, l2, insns,
+                        sizeof(insns) / sizeof(insns[0]));
   if (n <= 0)
     return -1;
   int prog = bpf_load_sched_cls(insns, (size_t)n);
@@ -420,6 +449,10 @@ static int find_ifaces_for_net4(struct nl *nl, const char *src4, int *out,
   int n = addr_list(nl, AF_INET, 0, addrs, 64);
   int found = 0;
   for (int i = 0; i < n && found < max; i++) {
+    char name[IF_NAMESIZE];
+    if (!if_indextoname((unsigned)addrs[i].ifindex, name) ||
+        strncmp(name, "ds-", 3))
+      continue;
     uint32_t ip;
     if (inet_pton(AF_INET, addrs[i].addr, &ip) != 1)
       continue;
@@ -435,6 +468,9 @@ static int find_ifaces_for_net4(struct nl *nl, const char *src4, int *out,
   return found;
 }
 
+static int bpf_ifaces[16];
+static int bpf_nifaces;
+
 static void bpf_clear(void) {
   struct nl nl;
   if (nl_open(&nl) < 0)
@@ -446,9 +482,23 @@ static void bpf_clear(void) {
     if_freenameindex(all);
   }
   nl_close(&nl);
+  bpf_nifaces = 0;
 }
 
-static int bpf_apply(const char *iface, const char *src4, const char *src6) {
+static bool iface_in(const int *ifaces, int n, int ifindex) {
+  for (int i = 0; i < n; i++)
+    if (ifaces[i] == ifindex)
+      return true;
+  return false;
+}
+
+bool ttl_bpf_attached(const char *iface) {
+  unsigned index = iface && *iface ? if_nametoindex(iface) : 0;
+  return index && iface_in(bpf_ifaces, bpf_nifaces, (int)index);
+}
+
+static int bpf_apply(const char *iface, const char *src4, const char *src6,
+                     const char *local6) {
   struct nl nl;
   if (nl_open(&nl) < 0)
     return -1;
@@ -460,16 +510,24 @@ static int bpf_apply(const char *iface, const char *src4, const char *src6) {
   } else if (src4 && *src4) {
     n = find_ifaces_for_net4(&nl, src4, ifaces, 16);
   }
-  int ok = 0;
+  int applied[16], ok = 0;
   for (int i = 0; i < n; i++) {
-    if (bpf_attach_one(&nl, ifaces[i], src4, src6) == 0)
-      ok++;
+    if (bpf_attach_one(&nl, ifaces[i], src4, src6, local6) == 0)
+      applied[ok++] = ifaces[i];
   }
-  nl_close(&nl);
-  if (n > 0 && ok == n)
+  if (n > 0 && ok == n) {
+    for (int i = 0; i < bpf_nifaces; i++)
+      if (!iface_in(applied, ok, bpf_ifaces[i]))
+        tc_bpf_detach(&nl, bpf_ifaces[i], VAP_TC_HANDLE);
+    memcpy(bpf_ifaces, applied, (size_t)ok * sizeof(applied[0]));
+    bpf_nifaces = ok;
+    nl_close(&nl);
     return 0;
-  if (ok > 0)
-    bpf_clear();
+  }
+  for (int i = 0; i < ok; i++)
+    if (!iface_in(bpf_ifaces, bpf_nifaces, applied[i]))
+      tc_bpf_detach(&nl, applied[i], VAP_TC_HANDLE);
+  nl_close(&nl);
   return -1;
 }
 
@@ -477,8 +535,8 @@ bool ttl_bpf_supported(void) {
   /* First verify the real IPv4+IPv6 bytecode passes this kernel's verifier
    * (covers CONFIG_BPF_SYSCALL, SELinux, and bpf_l3_csum_replace). */
   struct bpf_insn insns[128];
-  int n = ttl_bpf_build("192.168.42.0/24", "fd76:6170:42::/64", ETH_HLEN, insns,
-                        sizeof(insns) / sizeof(insns[0]));
+  int n = ttl_bpf_build("192.168.42.0/24", "fd76:6170:42::/64", NULL, ETH_HLEN,
+                        insns, sizeof(insns) / sizeof(insns[0]));
   if (n <= 0)
     return false;
   int real = bpf_load_sched_cls(insns, (size_t)n);
@@ -517,43 +575,52 @@ bool ttl_bpf_supported(void) {
   return ok;
 }
 
-/* Track whether this session installed iptables fallback rules (inherited by
- * the monitor across fork), so a later switch back to eBPF clears them without
- * forking iptables on the normal eBPF-only path. */
-static bool ipt_used;
+/* The active implementation is inherited by the monitor after fork. */
+static int ttl_mode;
+static bool ipt_stale_checked;
 
 bool ttl_supported(void) { return ttl_bpf_supported() || ipt_ttl_supported(); }
 
 void ttl_clear(void) {
   bpf_clear();
-  ipt_ttl_clear();
-  ipt_used = false;
+  if (ttl_mode == TTL_IPT)
+    ipt_ttl_clear();
+  ttl_mode = 0;
 }
 
-int ttl_apply(const char *iface, const char *src4, const char *src6) {
+int ttl_apply(const char *iface, const char *src4, const char *src6,
+              const char *local6) {
   ttl_clear();
-  if (bpf_apply(iface, src4, src6) == 0)
+  /* A previous process may have died after installing the fallback. Clean it
+   * once before the first new installation, without spawning iptables on the
+   * normal eBPF refresh and teardown paths. */
+  if (!ipt_stale_checked) {
+    ipt_ttl_clear();
+    ipt_stale_checked = true;
+  }
+  if (bpf_apply(iface, src4, src6, local6) == 0) {
+    ttl_mode = TTL_BPF;
     return TTL_BPF;
+  }
   if (ipt_ttl_apply(src4, src6) == 0) {
-    ipt_used = true;
+    ttl_mode = TTL_IPT;
     return TTL_IPT;
   }
   return -1;
 }
 
-int ttl_refresh(const char *iface, const char *src4, const char *src6) {
-  /* Atomic in-place filter swap on eBPF leaves IPv4 fixed throughout. */
-  if (bpf_apply(iface, src4, src6) == 0) {
-    if (ipt_used) {
-      ipt_ttl_clear();
-      ipt_used = false;
-    }
-    return TTL_BPF;
+int ttl_refresh(const char *iface, const char *src4, const char *src6,
+                const char *local6) {
+  if (ttl_mode == TTL_BPF) {
+    /* A failed replacement leaves the old program attached and usable. */
+    if (bpf_apply(iface, src4, src6, local6) == 0)
+      return TTL_BPF;
+    return -1;
   }
-  bpf_clear();
-  if (ipt_ttl_refresh(src4, src6) == 0) {
-    ipt_used = true;
-    return TTL_IPT;
+  if (ttl_mode == TTL_IPT) {
+    if (ipt_ttl_refresh(src4, src6) == 0)
+      return TTL_IPT;
+    return -1;
   }
-  return -1;
+  return ttl_apply(iface, src4, src6, local6);
 }

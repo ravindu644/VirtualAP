@@ -97,7 +97,8 @@ static void ipv6_apply(struct nl *nl, const struct vap_opts *o,
    * refused it at the start refuses it again here, quietly: the start said
    * so already. */
   if (!strcmp(o->ttl_fix, "1"))
-    ttl_refresh(AP_IFACE, r->net.net, r->v6.mode ? r->v6.net : NULL);
+    ttl_refresh(AP_IFACE, r->net.net, r->v6.mode ? r->v6.net : NULL,
+                r->v6.mode ? r->v6.gw : NULL);
 }
 
 void ipv6_off(struct nl *nl, const struct vap_opts *o, struct routed *r,

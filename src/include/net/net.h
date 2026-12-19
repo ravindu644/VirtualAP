@@ -226,10 +226,14 @@ bool ttl_supported(void);
 void ttl_clear(void);
 /* iface = ingress interface (AP_IFACE in routed mode, NULL in managed mode to
  * resolve Droidspaces' host interface from src4). src4 = tethered IPv4 subnet,
- * src6 = IPv6 subnet or NULL. Returns TTL_BPF, TTL_IPT, or -1. */
-int ttl_apply(const char *iface, const char *src4, const char *src6);
+ * src6 = IPv6 subnet or NULL, local6 = the phone's own IPv6 gateway or NULL.
+ * Returns TTL_BPF, TTL_IPT, or -1. */
+int ttl_apply(const char *iface, const char *src4, const char *src6,
+              const char *local6);
 /* Update for a new IPv6 source prefix (or container replug) without leaving
- * IPv4 unfixed in between. Returns TTL_BPF, TTL_IPT, or -1. */
-int ttl_refresh(const char *iface, const char *src4, const char *src6);
+ * IPv4 unfixed in between. local6 is the phone's own IPv6 gateway or NULL.
+ * Returns TTL_BPF, TTL_IPT, or -1. */
+int ttl_refresh(const char *iface, const char *src4, const char *src6,
+                const char *local6);
 
 #endif

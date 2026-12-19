@@ -150,10 +150,11 @@ static int bpf_test_run(int prog_fd, uint8_t *pkt, size_t len) {
 #endif
 }
 
-static int bpf_load_test(const char *src4, const char *src6) {
+static int bpf_load_test(const char *src4, const char *src6,
+                         const char *local6) {
 #ifdef __NR_bpf
   struct bpf_insn insns[128];
-  int n = ttl_bpf_build(src4, src6, ETH_HLEN, insns,
+  int n = ttl_bpf_build(src4, src6, local6, ETH_HLEN, insns,
                         sizeof(insns) / sizeof(insns[0]));
   if (n <= 0)
     return -1;
@@ -227,14 +228,14 @@ static void make_eth_ip6(uint8_t pkt[58], uint8_t hl, uint8_t nh,
 
 static void test_ttl_bpf(void) {
   struct bpf_insn insns[128];
-  CHECK(ttl_bpf_build("192.168.42.0/24", NULL, ETH_HLEN, insns, 128) > 0);
-  CHECK(ttl_bpf_build("192.168.42.0/24", "fd76:6170:42::/64", ETH_HLEN, insns,
+  CHECK(ttl_bpf_build("192.168.42.0/24", NULL, NULL, ETH_HLEN, insns, 128) > 0);
+  CHECK(ttl_bpf_build("192.168.42.0/24", "fd76:6170:42::/64", NULL, ETH_HLEN,
+                      insns, 128) > 0);
+  CHECK(ttl_bpf_build("172.28.0.0/16", "fd64:7370::/48", NULL, ETH_HLEN, insns,
                       128) > 0);
-  CHECK(ttl_bpf_build("172.28.0.0/16", "fd64:7370::/48", ETH_HLEN, insns, 128) >
-        0);
-  CHECK(ttl_bpf_build(NULL, NULL, ETH_HLEN, insns, 128) < 0);
-  CHECK(ttl_bpf_build("not-a-cidr", NULL, ETH_HLEN, insns, 128) < 0);
-  CHECK(ttl_bpf_build("192.168.42.0/24", NULL, ETH_HLEN, insns, 4) < 0);
+  CHECK(ttl_bpf_build(NULL, NULL, NULL, ETH_HLEN, insns, 128) < 0);
+  CHECK(ttl_bpf_build("not-a-cidr", NULL, NULL, ETH_HLEN, insns, 128) < 0);
+  CHECK(ttl_bpf_build("192.168.42.0/24", NULL, NULL, ETH_HLEN, insns, 4) < 0);
 
   /* Probe with an independent trivial program so a verifier regression in
    * ttl_bpf_build() fails the test instead of silently skipping it. */
@@ -245,7 +246,7 @@ static void test_ttl_bpf(void) {
   }
 
   /* Run the real bytecode through the kernel verifier and BPF_PROG_TEST_RUN. */
-  int fd = bpf_load_test("192.168.42.0/24", "fd76:6170:42::/64");
+  int fd = bpf_load_test("192.168.42.0/24", "fd76:6170:42::/64", NULL);
   CHECK(fd >= 0);
   if (fd >= 0) {
     uint8_t p4[34];
@@ -268,6 +269,8 @@ static void test_ttl_bpf(void) {
     make_eth_ip4(p4, 255, "192.168.42.10", "224.0.0.251");
     CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 255);
     make_eth_ip4(p4, 64, "192.168.42.10", "255.255.255.255");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 64);
+    make_eth_ip4(p4, 64, "192.168.42.10", "169.254.1.1");
     CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 64);
     make_eth_ip4(p4, 64, "10.0.0.5", "1.1.1.1");
     CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 64);
@@ -308,9 +311,18 @@ static void test_ttl_bpf(void) {
     close(fd);
   }
 
+  fd = bpf_load_test("192.168.42.0/24", "fd76:6170:42::/64", "fd76:6170:42::1");
+  CHECK(fd >= 0);
+  if (fd >= 0) {
+    uint8_t p6[58];
+    make_eth_ip6(p6, 128, 17, 0, "fd76:6170:42::10", "fd76:6170:42::1");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 128);
+    close(fd);
+  }
+
   /* Bit-31-set IPv4 subnet (192.168.42.128/25 -> 0x802aa8c0 on LE) must match
    * without sign-extension mismatch in 64-bit JMP. */
-  fd = bpf_load_test("192.168.42.128/25", NULL);
+  fd = bpf_load_test("192.168.42.128/25", NULL, NULL);
   CHECK(fd >= 0);
   if (fd >= 0) {
     uint8_t p4[34];
@@ -328,10 +340,26 @@ live_tc:
                     "skipped\n");
     return;
   }
-  CHECK(ttl_apply("vt-p", "192.168.42.0/24", NULL) == TTL_BPF);
-  CHECK(ttl_refresh("vt-p", "192.168.42.0/24", "fd76:6170:42::/64") == TTL_BPF);
-  CHECK(ttl_apply(NULL, "192.168.42.0/24", "fd76:6170:42::/64") == TTL_BPF);
+  struct nl extra;
+  CHECK(nl_open(&extra) == 0);
+  CHECK(link_add_veth(&extra, "ds-vtest", "wlan-test", -1, NULL, 0) == 0);
+  CHECK(addr_add(&extra, "ds-vtest", AF_INET, "192.168.42.2", 24, false) == 0);
+  CHECK(addr_add(&extra, "wlan-test", AF_INET, "192.168.42.3", 24, false) == 0);
+  CHECK(link_set_up(&extra, "ds-vtest", true) == 0);
+  CHECK(link_set_up(&extra, "wlan-test", true) == 0);
+  CHECK(ttl_apply(NULL, "192.168.42.0/24", NULL, NULL) == TTL_BPF);
+  CHECK(ttl_bpf_attached("ds-vtest"));
+  CHECK(!ttl_bpf_attached("wlan-test"));
+  CHECK(ttl_refresh(NULL, "10.0.0.0/24", NULL, NULL) < 0);
+  CHECK(ttl_bpf_attached("ds-vtest"));
+  CHECK(ttl_refresh("vt-p", "192.168.42.0/24", "fd76:6170:42::/64",
+                    "fd76:6170:42::1") == TTL_BPF);
+  CHECK(ttl_apply("vt-p", "192.168.42.0/24", "fd76:6170:42::/64",
+                  "fd76:6170:42::1") == TTL_BPF);
   ttl_clear();
+  CHECK(link_del(&extra, "ds-vtest") == 0);
+  CHECK(link_del(&extra, "wlan-test") == 0);
+  nl_close(&extra);
 }
 
 static void test_netlink(void) {
