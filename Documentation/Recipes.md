@@ -192,7 +192,8 @@ The **TTL fix** sends your devices' traffic out with the same TTL as the phone's
 kernel lacks it and the hotspot works the same without it.
 [The TTL fix](How-It-Works.md#the-ttl-fix) has the details.
 
-**2. Start the hotspot.** The log shows `TTL fix : forwarded packets leave with TTL 64`.
+**2. Start the hotspot.** The log shows `TTL fix : forwarded packets leave with TTL 64 (eBPF)`
+(or `(iptables)` on kernels using the iptables fallback).
 
 From a root shell, `caps` prints `ttl=1` when the kernel has it:
 

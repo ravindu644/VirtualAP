@@ -126,12 +126,21 @@ Frames** off.
 ## "TTL fix" is greyed out
 
 It reads **Not supported by this kernel**, or the log shows `TTL fix is not available: the
-kernel or iptables lacks the TTL target.` The kernel was built without its TTL target
-([The TTL fix](How-It-Works.md#the-ttl-fix)); `TTL fix: no IPv6 hop limit target` is the same
-for IPv6 only. There is no fix in the app, and the hotspot works the same without it.
+kernel lacks both eBPF TC and the iptables TTL target.` The kernel supports neither eBPF TC
+ingress filtering nor the iptables TTL target ([The TTL fix](How-It-Works.md#the-ttl-fix));
+`TTL fix: no IPv6 hop limit target` means the iptables fallback is active without IPv6
+mangle support. There is no fix in the app, and the hotspot works the same without it.
 
-The fix is a kernel built with these options. Ask your kernel's maintainer, or add them if you
-build your own:
+Stock Android GKI kernels work out of the box through eBPF TC, which needs:
+
+```
+CONFIG_BPF_SYSCALL=y
+CONFIG_NET_CLS_ACT=y
+CONFIG_NET_SCH_INGRESS=y
+CONFIG_NET_CLS_BPF=y
+```
+
+On older kernels without eBPF TC, the iptables fallback needs:
 
 ```
 CONFIG_IP_NF_MANGLE=y
@@ -141,7 +150,7 @@ CONFIG_NETFILTER_XT_TARGET_HL=y
 
 `CONFIG_NETFILTER_XT_TARGET_HL` adds both targets, `TTL` for IPv4 and `HL` for IPv6. An older
 config may set `CONFIG_IP_NF_TARGET_TTL` instead, a compatibility alias that selects it.
-Without `CONFIG_IP6_NF_MANGLE` the fix works for IPv4 only.
+Without `CONFIG_IP6_NF_MANGLE` the iptables fallback works for IPv4 only.
 
 ## The hotspot did not come back after a reboot
 

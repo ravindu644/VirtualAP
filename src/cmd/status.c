@@ -13,7 +13,6 @@
 #include "cmd/cmd.h"
 #include "core/core.h"
 #include "mode/mode.h"
-#include "net/ipt/ipt.h"
 #include "net/net.h"
 #include "radio/radio.h"
 #include "virtualap.h"

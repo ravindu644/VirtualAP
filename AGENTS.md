@@ -163,10 +163,11 @@ is a bug, not a shortcut.
   `opt_set`, which refuses line breaks. `ap.conf` is the app's: only `APManager.saveConfig`
   writes it, and only a config that passes `APConfig.isValid()`. The engine only reads it.
 - The kernel is spoken to through `net/` (rtnetlink: `link` with the addresses and the
-  neighbours, `route` with the policy rules and netd's tables; the `ip_tables` engine in
-  `net/ipt/`: `ipt`, `ipt_rules`) and `radio/` (`driver`: nl80211 and the wpa control
-  socket). No module spawns `ip`, `iw` or `hostapd_cli`; `iptables` is spawned only for the
-  TTL fix (`ttl_*` in `net/ipt/ipt_rules`).
+  neighbours, `route` with the policy rules and netd's tables, `ttl` with eBPF TC ingress;
+  the `ip_tables` engine in `net/ipt/`: `ipt`, `ipt_rules`) and `radio/` (`driver`: nl80211
+  and the wpa control socket). No module spawns `ip`, `iw` or `hostapd_cli`; `iptables` is
+  spawned only as the TTL fix fallback (`ipt_ttl_*` in `net/ipt/ipt_rules`) when eBPF TC is
+  unavailable.
 - `upstream_resolve` (`net/route`) is the only place the upstream table is resolved.
   `radio/channel`, `ensure_5g_ir` included, is the only place band and channel policy lives:
   following the station's channel, the DFS fallback, the NO-IR country fix. Do not compare a

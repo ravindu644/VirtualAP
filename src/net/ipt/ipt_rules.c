@@ -285,7 +285,7 @@ static bool nat_probe(int family) {
 #define MANGLE(fam, ...)                                                       \
   ipt_bin(fam, "mangle", (const char *const[]){__VA_ARGS__, NULL})
 
-bool ttl_supported(void) {
+bool ipt_ttl_supported(void) {
   MANGLE(AF_INET, "-N", "vap_ttl_probe");
   bool ok = MANGLE(AF_INET, "-A", "vap_ttl_probe", "-j", "TTL", "--ttl-set",
                    "64") == 0;
@@ -303,7 +303,7 @@ static void clear(int family) {
   MANGLE(family, "-X", "vap_ttl");
 }
 
-void ttl_clear(void) {
+void ipt_ttl_clear(void) {
   clear(AF_INET);
   clear(AF_INET6);
 }
@@ -327,24 +327,24 @@ static void apply6(const char *src6) {
  * TTL, so the phone's own traffic is left alone and 64 is what leaves.
  * Matching the source keeps it to outbound packets: replies on their way to
  * the clients keep the TTL they arrived with. */
-int ttl_apply(const char *src4, const char *src6) {
-  ttl_clear();
+int ipt_ttl_apply(const char *src4, const char *src6) {
+  ipt_ttl_clear();
   MANGLE(AF_INET, "-N", "vap_ttl");
   if (MANGLE(AF_INET, "-A", "vap_ttl", "-s", src4, "-j", "TTL", "--ttl-set",
              "64") != 0 ||
       MANGLE(AF_INET, "-I", "FORWARD", "-j", "vap_ttl") != 0) {
-    ttl_clear();
+    ipt_ttl_clear();
     return -1;
   }
   apply6(src6);
   return 0;
 }
 
-int ttl_refresh(const char *src4, const char *src6) {
+int ipt_ttl_refresh(const char *src4, const char *src6) {
   /* The IPv4 jump gone means netd or a firewall app flushed mangle: all of
    * it goes back. */
   if (MANGLE(AF_INET, "-C", "FORWARD", "-j", "vap_ttl") != 0)
-    return ttl_apply(src4, src6);
+    return ipt_ttl_apply(src4, src6);
   clear(AF_INET6);
   apply6(src6);
   return 0;

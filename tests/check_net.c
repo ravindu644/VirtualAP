@@ -4,12 +4,15 @@
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/bpf.h>
+#include <linux/if_ether.h>
 #include <net/if.h>
 #include <sched.h>
 #include <stdbool.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -109,6 +112,180 @@ static int ip(const char *a, const char *b, const char *c, const char *d,
               const char *e, const char *f, const char *g, const char *h) {
   const char *argv[] = {ip_bin(), a, b, c, d, e, f, g, h, NULL};
   return run_quiet(argv);
+}
+
+static uint16_t ip4_csum(const uint8_t *hdr, size_t len) {
+  uint32_t sum = 0;
+  for (size_t i = 0; i + 1 < len; i += 2)
+    sum += (uint32_t)((hdr[i] << 8) | hdr[i + 1]);
+  while (sum >> 16)
+    sum = (sum & 0xffffu) + (sum >> 16);
+  return (uint16_t)~sum;
+}
+
+static int bpf_test_run(int prog_fd, uint8_t *pkt, size_t len) {
+#ifdef __NR_bpf
+  uint8_t out[128];
+  union bpf_attr attr;
+  memset(&attr, 0, sizeof(attr));
+  attr.test.prog_fd = (uint32_t)prog_fd;
+  attr.test.data_in = (uint64_t)(uintptr_t)pkt;
+  attr.test.data_size_in = (uint32_t)len;
+  attr.test.data_out = (uint64_t)(uintptr_t)out;
+  attr.test.data_size_out = sizeof(out);
+  attr.test.repeat = 1;
+  if (syscall(__NR_bpf, BPF_PROG_TEST_RUN, &attr, sizeof(attr)) < 0)
+    return -errno;
+  if (attr.test.retval != 0 || attr.test.data_size_out != len)
+    return -EIO;
+  memcpy(pkt, out, len);
+  return 0;
+#else
+  (void)prog_fd;
+  (void)pkt;
+  (void)len;
+  return -ENOSYS;
+#endif
+}
+
+static int bpf_load_test(const char *src4, const char *src6) {
+#ifdef __NR_bpf
+  struct bpf_insn insns[128];
+  int n = ttl_bpf_build(src4, src6, ETH_HLEN, insns,
+                        sizeof(insns) / sizeof(insns[0]));
+  if (n <= 0)
+    return -1;
+  union bpf_attr attr;
+  memset(&attr, 0, sizeof(attr));
+  attr.prog_type = BPF_PROG_TYPE_SCHED_CLS;
+  attr.insn_cnt = (uint32_t)n;
+  attr.insns = (uint64_t)(uintptr_t)insns;
+  attr.license = (uint64_t)(uintptr_t) "GPL";
+  return (int)syscall(__NR_bpf, BPF_PROG_LOAD, &attr, sizeof(attr));
+#else
+  (void)src4;
+  (void)src6;
+  return -1;
+#endif
+}
+
+static void make_eth_ip4(uint8_t pkt[34], uint8_t ttl, const char *src,
+                         const char *dst) {
+  memset(pkt, 0, 34);
+  pkt[12] = 0x08;
+  pkt[13] = 0x00;
+  pkt[14] = 0x45;
+  pkt[17] = 20;
+  pkt[22] = ttl;
+  pkt[23] = 17; /* UDP */
+  CHECK(inet_pton(AF_INET, src, pkt + 26) == 1);
+  CHECK(inet_pton(AF_INET, dst, pkt + 30) == 1);
+  uint16_t c = ip4_csum(pkt + 14, 20);
+  pkt[24] = (uint8_t)(c >> 8);
+  pkt[25] = (uint8_t)(c & 0xff);
+}
+
+static void make_eth_ip6(uint8_t pkt[54], uint8_t hl, uint8_t nh,
+                         const char *src, const char *dst) {
+  memset(pkt, 0, 54);
+  pkt[12] = 0x86;
+  pkt[13] = 0xdd;
+  pkt[14] = 0x60;
+  pkt[20] = nh;
+  pkt[21] = hl;
+  CHECK(inet_pton(AF_INET6, src, pkt + 22) == 1);
+  CHECK(inet_pton(AF_INET6, dst, pkt + 38) == 1);
+}
+
+static void test_ttl_bpf(void) {
+  struct bpf_insn insns[128];
+  CHECK(ttl_bpf_build("192.168.42.0/24", NULL, ETH_HLEN, insns, 128) > 0);
+  CHECK(ttl_bpf_build("192.168.42.0/24", "fd76:6170:42::/64", ETH_HLEN, insns,
+                      128) > 0);
+  CHECK(ttl_bpf_build("172.28.0.0/16", "fd64:7370::/48", ETH_HLEN, insns, 128) >
+        0);
+  CHECK(ttl_bpf_build(NULL, NULL, ETH_HLEN, insns, 128) < 0);
+  CHECK(ttl_bpf_build("not-a-cidr", NULL, ETH_HLEN, insns, 128) < 0);
+  CHECK(ttl_bpf_build("192.168.42.0/24", NULL, ETH_HLEN, insns, 4) < 0);
+
+  if (!ttl_bpf_supported()) {
+    fprintf(stderr, "check: eBPF TC unavailable here, live TTL BPF skipped\n");
+    return;
+  }
+
+  /* Run the real bytecode through the kernel verifier and BPF_PROG_TEST_RUN. */
+  int fd = bpf_load_test("192.168.42.0/24", "fd76:6170:42::/64");
+  CHECK(fd >= 0);
+  if (fd >= 0) {
+    uint8_t p4[34];
+    /* Forwarded IPv4 client packet -> TTL 65 with a valid header checksum. */
+    make_eth_ip4(p4, 128, "192.168.42.10", "1.1.1.1");
+    int run = bpf_test_run(fd, p4, sizeof(p4));
+    if (run == -EINVAL || run == -ENOSYS) {
+      fprintf(stderr,
+              "check: no BPF_PROG_TEST_RUN here, packet checks skipped\n");
+      close(fd);
+      goto live_tc;
+    }
+    CHECK(run == 0);
+    CHECK(p4[22] == 65 && ip4_csum(p4 + 14, 20) == 0);
+    /* Traceroute (TTL 1), LAN destination, multicast, broadcast, wrong src. */
+    make_eth_ip4(p4, 1, "192.168.42.10", "1.1.1.1");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 1);
+    make_eth_ip4(p4, 64, "192.168.42.10", "192.168.42.1");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 64);
+    make_eth_ip4(p4, 255, "192.168.42.10", "224.0.0.251");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 255);
+    make_eth_ip4(p4, 64, "192.168.42.10", "255.255.255.255");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 64);
+    make_eth_ip4(p4, 64, "10.0.0.5", "1.1.1.1");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 64);
+
+    /* Non-IP Ethernet frame (ARP) passes untouched. */
+    uint8_t arp[42];
+    memset(arp, 0, sizeof(arp));
+    arp[12] = 0x08;
+    arp[13] = 0x06;
+    arp[22] = 0x55;
+    CHECK(bpf_test_run(fd, arp, sizeof(arp)) == 0 && arp[22] == 0x55);
+
+    /* Forwarded IPv6 -> hop limit 65; NDP (ICMPv6 hl=255), multicast,
+     * link-local, hl=1 and wrong prefix stay untouched. */
+    uint8_t p6[54];
+    make_eth_ip6(p6, 128, 17, "fd76:6170:42::10", "2606:4700:4700::1111");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 65);
+    make_eth_ip6(p6, 255, 58, "fd76:6170:42::10", "fd76:6170:42::1");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 255);
+    make_eth_ip6(p6, 64, 17, "fd76:6170:42::10", "ff02::1");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 64);
+    make_eth_ip6(p6, 64, 17, "fd76:6170:42::10", "fe80::1");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 64);
+    make_eth_ip6(p6, 1, 17, "fd76:6170:42::10", "2606:4700:4700::1111");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 1);
+    make_eth_ip6(p6, 64, 17, "2001:db8::10", "2606:4700:4700::1111");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 64);
+    close(fd);
+  }
+
+  /* Bit-31-set IPv4 subnet (192.168.42.128/25 -> 0x802aa8c0 on LE) must match
+   * without sign-extension mismatch in 64-bit JMP. */
+  fd = bpf_load_test("192.168.42.128/25", NULL);
+  CHECK(fd >= 0);
+  if (fd >= 0) {
+    uint8_t p4[34];
+    make_eth_ip4(p4, 64, "192.168.42.130", "8.8.8.8");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 65 &&
+          ip4_csum(p4 + 14, 20) == 0);
+    close(fd);
+  }
+
+live_tc:
+  /* Live TC attach, atomic replace (refresh), managed-mode subnet lookup
+   * (iface=NULL), and clean detach on vt-p. */
+  CHECK(ttl_apply("vt-p", "192.168.42.0/24", NULL) == TTL_BPF);
+  CHECK(ttl_refresh("vt-p", "192.168.42.0/24", "fd76:6170:42::/64") == TTL_BPF);
+  CHECK(ttl_apply(NULL, "192.168.42.0/24", "fd76:6170:42::/64") == TTL_BPF);
+  ttl_clear();
 }
 
 static void test_netlink(void) {
@@ -432,6 +609,8 @@ proxy:
   CHECK(neigh_proxy(&nl, true, "2001:db8:1:2::5", "vt-p") == 0);
   CHECK(neigh_proxy(&nl, false, "2001:db8:1:2::5", "vt-p") == 0);
   CHECK(neigh_proxy(&nl, false, "2001:db8:1:2::5", "vt-p") == 0);
+
+  test_ttl_bpf();
 
   CHECK(link_del(&nl, "vt-h") == 0 && link_del(&nl, "vt-h") == 0);
   CHECK(if_nametoindex("vt-p") == 0);
