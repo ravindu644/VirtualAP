@@ -342,23 +342,27 @@ live_tc:
   }
   struct nl extra;
   CHECK(nl_open(&extra) == 0);
-  CHECK(link_add_veth(&extra, "ds-vtest", "wlan-test", -1, NULL, 0) == 0);
+  /* Not wlan-test: MediaTek's gen4m driver takes any wlan or p2p link
+   * that gets an IPv4 address for its own, in every namespace, and panics. */
+  CHECK(link_add_veth(&extra, "ds-vtest", "vt-up", -1, NULL, 0) == 0);
   CHECK(addr_add(&extra, "ds-vtest", AF_INET, "192.168.42.2", 24, false) == 0);
-  CHECK(addr_add(&extra, "wlan-test", AF_INET, "192.168.42.3", 24, false) == 0);
+  CHECK(addr_add(&extra, "vt-up", AF_INET, "192.168.42.3", 24, false) == 0);
   CHECK(link_set_up(&extra, "ds-vtest", true) == 0);
-  CHECK(link_set_up(&extra, "wlan-test", true) == 0);
+  CHECK(link_set_up(&extra, "vt-up", true) == 0);
   CHECK(ttl_apply(NULL, "192.168.42.0/24", NULL, NULL) == TTL_BPF);
   CHECK(ttl_bpf_attached("ds-vtest"));
-  CHECK(!ttl_bpf_attached("wlan-test"));
+  CHECK(!ttl_bpf_attached("vt-up"));
+  /* A failed refresh keeps the filter while its link is there; once the link
+   * is gone (a container restart), it starts over instead of saying BPF. */
   CHECK(ttl_refresh(NULL, "10.0.0.0/24", NULL, NULL) < 0);
   CHECK(ttl_bpf_attached("ds-vtest"));
-  CHECK(ttl_refresh("vt-p", "192.168.42.0/24", "fd76:6170:42::/64",
-                    "fd76:6170:42::1") == TTL_BPF);
+  CHECK(link_del(&extra, "ds-vtest") == 0);
+  CHECK(ttl_refresh(NULL, "10.0.0.0/24", NULL, NULL) != TTL_BPF);
   CHECK(ttl_apply("vt-p", "192.168.42.0/24", "fd76:6170:42::/64",
                   "fd76:6170:42::1") == TTL_BPF);
+  CHECK(ttl_refresh("vt-p", "192.168.42.0/24", "fd76:6170:42::/64",
+                    "fd76:6170:42::1") == TTL_BPF);
   ttl_clear();
-  CHECK(link_del(&extra, "ds-vtest") == 0);
-  CHECK(link_del(&extra, "wlan-test") == 0);
   nl_close(&extra);
 }
 

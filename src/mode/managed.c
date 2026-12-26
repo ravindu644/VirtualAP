@@ -484,8 +484,10 @@ int managed_replug(const struct vap_opts *o, pid_t pid) {
     state_set(&st, "gw_mac", mac);
     state_save(VAP_STATE, &st);
   }
-  if (!strcmp(o->ttl_fix, "1"))
-    ttl_refresh(NULL, DS_NAT_NET, DS_NAT_NET6, DS_NAT_GW6);
+  if (!strcmp(o->ttl_fix, "1") &&
+      ttl_refresh(NULL, DS_NAT_NET, DS_NAT_NET6, DS_NAT_GW6) < 0)
+    vap_warn("TTL fix could not follow the container's new port - "
+             "restart the hotspot.");
   return 0;
 }
 

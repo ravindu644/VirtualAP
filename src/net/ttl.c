@@ -575,29 +575,21 @@ bool ttl_bpf_supported(void) {
   return ok;
 }
 
-/* The active implementation is inherited by the monitor after fork. */
+/* Which one is on, for the refresh. The monitor inherits it after fork, but a
+ * stop is a new process that never knew it, so ttl_clear clears both. */
 static int ttl_mode;
-static bool ipt_stale_checked;
 
 bool ttl_supported(void) { return ttl_bpf_supported() || ipt_ttl_supported(); }
 
 void ttl_clear(void) {
   bpf_clear();
-  if (ttl_mode == TTL_IPT)
-    ipt_ttl_clear();
+  ipt_ttl_clear();
   ttl_mode = 0;
 }
 
 int ttl_apply(const char *iface, const char *src4, const char *src6,
               const char *local6) {
   ttl_clear();
-  /* A previous process may have died after installing the fallback. Clean it
-   * once before the first new installation, without spawning iptables on the
-   * normal eBPF refresh and teardown paths. */
-  if (!ipt_stale_checked) {
-    ipt_ttl_clear();
-    ipt_stale_checked = true;
-  }
   if (bpf_apply(iface, src4, src6, local6) == 0) {
     ttl_mode = TTL_BPF;
     return TTL_BPF;
@@ -612,15 +604,17 @@ int ttl_apply(const char *iface, const char *src4, const char *src6,
 int ttl_refresh(const char *iface, const char *src4, const char *src6,
                 const char *local6) {
   if (ttl_mode == TTL_BPF) {
-    /* A failed replacement leaves the old program attached and usable. */
     if (bpf_apply(iface, src4, src6, local6) == 0)
       return TTL_BPF;
-    return -1;
+    /* A failed replacement leaves the old filter working, so keep it. Start
+     * over, iptables included, only when its link is gone (a container
+     * restart makes a new one, with a new index) and took the filter along. */
+    char name[IF_NAMESIZE];
+    for (int i = 0; i < bpf_nifaces; i++)
+      if (if_indextoname((unsigned)bpf_ifaces[i], name))
+        return -1;
   }
-  if (ttl_mode == TTL_IPT) {
-    if (ipt_ttl_refresh(src4, src6) == 0)
-      return TTL_IPT;
-    return -1;
-  }
+  if (ttl_mode == TTL_IPT)
+    return ipt_ttl_refresh(src4, src6) == 0 ? TTL_IPT : -1;
   return ttl_apply(iface, src4, src6, local6);
 }
