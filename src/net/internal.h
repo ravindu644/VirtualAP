@@ -30,6 +30,8 @@ int netd_default_table(struct nl *nl, int family, int *table);
 struct bpf_insn;
 int ttl_bpf_build(const char *src4, const char *src6, const char *local6,
                   int l2_off, struct bpf_insn *out, size_t max_insns);
+int ttl_bpf_build_up(int l2_off, struct bpf_insn *out, size_t max_insns);
+bool ttl_up_attached(const char *iface);
 bool ttl_bpf_supported(void);
 bool ttl_bpf_attached(const char *iface);
 

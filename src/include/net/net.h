@@ -235,5 +235,12 @@ int ttl_apply(const char *iface, const char *src4, const char *src6,
  * Returns TTL_BPF, TTL_IPT, or -1. */
 int ttl_refresh(const char *iface, const char *src4, const char *src6,
                 const char *local6);
+/* For upstreams that send everything with TTL 1: replies to the clients
+ * would expire in ip_forward, before any FORWARD rule. Moves the filter that
+ * raises them to 64 onto up's links, or takes it off with up NULL or none;
+ * cheap when nothing changed, so the monitor asks every beat. eBPF only, so
+ * only after ttl_apply chose it. 0, or -1 (warned) on a link
+ * it could not take. */
+int ttl_upstream(const struct upstream *up);
 
 #endif

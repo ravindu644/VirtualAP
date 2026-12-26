@@ -60,6 +60,12 @@ first one that comes up and logs `Upstream: <interface>`. With an interface pick
 
 **Fix.** Wait, connect the phone to a network, or pick **Auto (recommended)**.
 
+**The phone has internet and the devices do not?** Some networks, often public Wi-Fi that lets
+devices in by MAC address, send everything with TTL 1, which the phone takes for itself but
+cannot pass on. Turn on **TTL fix** in the **Advanced** card and start the hotspot again. It
+works in routed mode on kernels where the TTL fix uses eBPF, the log's `TTL fix : ... (eBPF)`.
+[The TTL fix](How-It-Works.md#the-ttl-fix) has the details.
+
 **Not through your VPN?** Auto never picks a VPN. Pick its interface, usually `tun0`, under
 **Upstream Interface**; it is listed only while the VPN is connected. In managed mode the
 container's upstream is set in Droidspaces.

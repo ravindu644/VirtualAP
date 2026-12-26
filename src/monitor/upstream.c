@@ -166,6 +166,8 @@ bool reprobe(struct nl *nl, const struct vap_opts *o, struct routed *r) {
     rules_add(nl, &r->up, &r->net, NULL, true);
     moved = true;
   }
+  if (!strcmp(o->ttl_fix, "1"))
+    ttl_upstream(&r->up);
   /* IPv6 first, so stale IPv6 rules are not put back just to be removed. */
   bool redone = redo_ipv6(nl, o, r);
   /* A redo saved the state itself. */

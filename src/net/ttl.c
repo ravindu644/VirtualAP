@@ -37,12 +37,15 @@
 /* Set to 65 at ingress so the kernel's routing decrement leaves packets with
  * TTL / hop limit 64 on the wire. */
 #define TTL_INGRESS 65
+/* What the upstream filter raises TTL 1 to: what a fresh packet starts with. */
+#define TTL_UP 64
 
 /* Unique prio and handle well above netd's (1..20), so we never collide with
  * Android's own clsact filters and ttl_clear removes only ours. */
 #define VAP_TC_PRIO 0x5641u
 #define VAP_TC_HANDLE 0x56415054u
 #define VAP_TC_PROBE_HANDLE 0x56415050u
+#define VAP_TC_UP_HANDLE 0x56415055u
 #define VAP_TC_PARENT TC_H_MAKE(TC_H_CLSACT, TC_H_MIN_INGRESS)
 
 /* Stack slot for the copied IPv4 (20 B) or IPv6 (40 B) header, plus 1 byte
@@ -91,6 +94,75 @@ static void jump_out(struct bpf_prog_buf *b, struct bpf_insn in) {
 static void patch(struct bpf_prog_buf *b, size_t at, size_t target) {
   if (at < sizeof(b->insns) / sizeof(b->insns[0]))
     b->insns[at].off = (int16_t)(target - at - 1);
+}
+
+/* Copy the len-byte IP header at l2 onto the stack, out on a short packet;
+ * one helper call that also handles non-linear skbs. r6 holds the skb. */
+static void emit_load_hdr(struct bpf_prog_buf *b, int l2, int len) {
+  emit(b, BPF_MOV64_REG(BPF_REG_1, BPF_REG_6));
+  emit(b, BPF_MOV64_IMM(BPF_REG_2, l2));
+  emit(b, BPF_MOV64_REG(BPF_REG_3, BPF_REG_10));
+  emit(b, BPF_ALU64_IMM(BPF_ADD, BPF_REG_3, HDR_OFF));
+  emit(b, BPF_MOV64_IMM(BPF_REG_4, len));
+  emit(b, BPF_EMIT_CALL(BPF_FUNC_skb_load_bytes));
+  jump_out(b, BPF_JMP_IMM(BPF_JNE, BPF_REG_0, 0, 0));
+}
+
+/* IPv4 TTL to ttl, the header checksum fixed incrementally. */
+static void emit_set_ttl4(struct bpf_prog_buf *b, int l2, int ttl) {
+  /* Read old 16-bit [ttl, proto] word, overwrite ttl, read new word for
+   * bpf_l3_csum_replace (which only accepts 2 or 4 byte deltas). */
+  emit(b, BPF_LDX_MEM(BPF_H, BPF_REG_7, BPF_REG_10, HDR_OFF + 8));
+  emit(b, BPF_ST_MEM(BPF_B, BPF_REG_10, HDR_OFF + 8, ttl));
+  emit(b, BPF_LDX_MEM(BPF_H, BPF_REG_8, BPF_REG_10, HDR_OFF + 8));
+
+  /* flags=0 on IPv4: bpf_l3_csum_replace updates iph->check without touching
+   * skb->csum, and the two equal-and-opposite deltas keep CHECKSUM_COMPLETE
+   * intact only when neither updates skb->csum. */
+  emit(b, BPF_MOV64_REG(BPF_REG_1, BPF_REG_6));
+  emit(b, BPF_MOV64_IMM(BPF_REG_2, l2 + 8));
+  emit(b, BPF_MOV64_REG(BPF_REG_3, BPF_REG_10));
+  emit(b, BPF_ALU64_IMM(BPF_ADD, BPF_REG_3, HDR_OFF + 8));
+  emit(b, BPF_MOV64_IMM(BPF_REG_4, 1));
+  emit(b, BPF_MOV64_IMM(BPF_REG_5, 0));
+  emit(b, BPF_EMIT_CALL(BPF_FUNC_skb_store_bytes));
+  jump_out(b, BPF_JMP_IMM(BPF_JNE, BPF_REG_0, 0, 0));
+
+  emit(b, BPF_MOV64_REG(BPF_REG_1, BPF_REG_6));
+  emit(b, BPF_MOV64_IMM(BPF_REG_2, l2 + 10));
+  emit(b, BPF_MOV64_REG(BPF_REG_3, BPF_REG_7));
+  emit(b, BPF_MOV64_REG(BPF_REG_4, BPF_REG_8));
+  emit(b, BPF_MOV64_IMM(BPF_REG_5, 2));
+  emit(b, BPF_EMIT_CALL(BPF_FUNC_l3_csum_replace));
+}
+
+/* IPv6 hop limit to hl; IPv6 has no header checksum. */
+static void emit_set_hl6(struct bpf_prog_buf *b, int l2, int hl) {
+  emit(b, BPF_ST_MEM(BPF_B, BPF_REG_10, HDR_OFF + 7, hl));
+  emit(b, BPF_MOV64_REG(BPF_REG_1, BPF_REG_6));
+  emit(b, BPF_MOV64_IMM(BPF_REG_2, l2 + 7));
+  emit(b, BPF_MOV64_REG(BPF_REG_3, BPF_REG_10));
+  emit(b, BPF_ALU64_IMM(BPF_ADD, BPF_REG_3, HDR_OFF + 7));
+  emit(b, BPF_MOV64_IMM(BPF_REG_4, 1));
+  emit(b, BPF_MOV64_IMM(BPF_REG_5, BPF_F_RECOMPUTE_CSUM));
+  emit(b, BPF_EMIT_CALL(BPF_FUNC_skb_store_bytes));
+}
+
+/* Every exit jump to the end, which lets the packet on; the count, or -1. */
+static int finish(struct bpf_prog_buf *b, struct bpf_insn *out,
+                  size_t max_insns) {
+  size_t out_pc = b->n;
+  for (size_t i = 0; i < b->nouts; i++)
+    patch(b, b->outs[i], out_pc);
+  /* TC_ACT_UNSPEC continues classification to any higher-priority ingress
+   * filters instead of short-circuiting them as TC_ACT_OK would. */
+  emit(b, BPF_MOV64_IMM(BPF_REG_0, TC_ACT_UNSPEC));
+  emit(b, BPF_EXIT_INSN());
+  if (b->n > sizeof(b->insns) / sizeof(b->insns[0]) ||
+      b->nouts > sizeof(b->outs) / sizeof(b->outs[0]) || b->n > max_insns)
+    return -1;
+  memcpy(out, b->insns, b->n * sizeof(out[0]));
+  return (int)b->n;
 }
 
 static int parse_prefix_u32(int family, const char *cidr, uint32_t *net,
@@ -155,15 +227,7 @@ int ttl_bpf_build(const char *src4, const char *src6, const char *local6,
   if (has4) {
     if (has6)
       patch(&b, j_v4, b.n);
-    /* Copy the 20-byte IPv4 header onto the stack; handles non-linear skbs
-     * and rejects truncated packets in one helper call. */
-    emit(&b, BPF_MOV64_REG(BPF_REG_1, BPF_REG_6));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_2, l2_off));
-    emit(&b, BPF_MOV64_REG(BPF_REG_3, BPF_REG_10));
-    emit(&b, BPF_ALU64_IMM(BPF_ADD, BPF_REG_3, HDR_OFF));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_4, 20));
-    emit(&b, BPF_EMIT_CALL(BPF_FUNC_skb_load_bytes));
-    jump_out(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_0, 0, 0));
+    emit_load_hdr(&b, l2_off, 20);
 
     /* Version 4 and IHL >= 5. */
     emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 0));
@@ -202,30 +266,7 @@ int ttl_bpf_build(const char *src4, const char *src6, const char *local6,
     emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 16));
     jump_out(&b, BPF_JMP_IMM(BPF_JGE, BPF_REG_1, 224, 0));
 
-    /* Read old 16-bit [ttl, proto] word, overwrite ttl with 65, read new word
-     * for bpf_l3_csum_replace (which only accepts 2 or 4 byte deltas). */
-    emit(&b, BPF_LDX_MEM(BPF_H, BPF_REG_7, BPF_REG_10, HDR_OFF + 8));
-    emit(&b, BPF_ST_MEM(BPF_B, BPF_REG_10, HDR_OFF + 8, TTL_INGRESS));
-    emit(&b, BPF_LDX_MEM(BPF_H, BPF_REG_8, BPF_REG_10, HDR_OFF + 8));
-
-    /* flags=0 on IPv4: bpf_l3_csum_replace updates iph->check without touching
-     * skb->csum, and the two equal-and-opposite deltas keep CHECKSUM_COMPLETE
-     * intact only when neither updates skb->csum. */
-    emit(&b, BPF_MOV64_REG(BPF_REG_1, BPF_REG_6));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_2, l2_off + 8));
-    emit(&b, BPF_MOV64_REG(BPF_REG_3, BPF_REG_10));
-    emit(&b, BPF_ALU64_IMM(BPF_ADD, BPF_REG_3, HDR_OFF + 8));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_4, 1));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_5, 0));
-    emit(&b, BPF_EMIT_CALL(BPF_FUNC_skb_store_bytes));
-    jump_out(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_0, 0, 0));
-
-    emit(&b, BPF_MOV64_REG(BPF_REG_1, BPF_REG_6));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_2, l2_off + 10));
-    emit(&b, BPF_MOV64_REG(BPF_REG_3, BPF_REG_7));
-    emit(&b, BPF_MOV64_REG(BPF_REG_4, BPF_REG_8));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_5, 2));
-    emit(&b, BPF_EMIT_CALL(BPF_FUNC_l3_csum_replace));
+    emit_set_ttl4(&b, l2_off, TTL_INGRESS);
     if (has6)
       jump_out(&b, BPF_JMP_A(0));
   }
@@ -233,13 +274,7 @@ int ttl_bpf_build(const char *src4, const char *src6, const char *local6,
   if (has6) {
     if (has4)
       patch(&b, j_v6, b.n);
-    emit(&b, BPF_MOV64_REG(BPF_REG_1, BPF_REG_6));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_2, l2_off));
-    emit(&b, BPF_MOV64_REG(BPF_REG_3, BPF_REG_10));
-    emit(&b, BPF_ALU64_IMM(BPF_ADD, BPF_REG_3, HDR_OFF));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_4, 40));
-    emit(&b, BPF_EMIT_CALL(BPF_FUNC_skb_load_bytes));
-    jump_out(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_0, 0, 0));
+    emit_load_hdr(&b, l2_off, 40);
 
     /* Version 6. */
     emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 0));
@@ -308,30 +343,67 @@ int ttl_bpf_build(const char *src4, const char *src6, const char *local6,
       jump_out(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 0, 0));
     }
 
-    /* IPv6 has no header checksum; just overwrite hop_limit. */
-    emit(&b, BPF_ST_MEM(BPF_B, BPF_REG_10, HDR_OFF + 7, TTL_INGRESS));
-    emit(&b, BPF_MOV64_REG(BPF_REG_1, BPF_REG_6));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_2, l2_off + 7));
-    emit(&b, BPF_MOV64_REG(BPF_REG_3, BPF_REG_10));
-    emit(&b, BPF_ALU64_IMM(BPF_ADD, BPF_REG_3, HDR_OFF + 7));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_4, 1));
-    emit(&b, BPF_MOV64_IMM(BPF_REG_5, BPF_F_RECOMPUTE_CSUM));
-    emit(&b, BPF_EMIT_CALL(BPF_FUNC_skb_store_bytes));
+    emit_set_hl6(&b, l2_off, TTL_INGRESS);
   }
+  return finish(&b, out, max_insns);
+}
 
-  size_t out_pc = b.n;
-  for (size_t i = 0; i < b.nouts; i++)
-    patch(&b, b.outs[i], out_pc);
-  /* TC_ACT_UNSPEC continues classification to any higher-priority ingress
-   * filters instead of short-circuiting them as TC_ACT_OK would. */
-  emit(&b, BPF_MOV64_IMM(BPF_REG_0, TC_ACT_UNSPEC));
-  emit(&b, BPF_EXIT_INSN());
-
-  if (b.n > sizeof(b.insns) / sizeof(b.insns[0]) ||
-      b.nouts > sizeof(b.outs) / sizeof(b.outs[0]) || b.n > max_insns)
+/* Some upstreams send everything with TTL 1, which stops sharing: the phone
+ * takes its own packets, but ip_forward drops a forwarded reply with TTL 1
+ * before any FORWARD rule sees it. This one goes on the upstream's ingress,
+ * which runs before ip_forward, and raises TTL or hop limit 1 to 64; 0 has
+ * already run out. Only unicast: IGMP and MLD send TTL 1 to multicast on
+ * purpose, and a broadcast or link-local packet is never forwarded. In routed
+ * mode the clients' IPv4 replies still carry the phone's address here, before
+ * conntrack undoes the NAT, so the phone's own packets are raised too, which
+ * does them no harm. Nor is the destination checked otherwise: a packet a
+ * broken upstream routed through the phone and back would get 64 again each
+ * time it came in at 1, and only following every address the phone takes
+ * (DHCP, rotating IPv6 privacy addresses) would rule that out. Returns the
+ * count, or -1. */
+int ttl_bpf_build_up(int l2_off, struct bpf_insn *out, size_t max_insns) {
+  if (l2_off < 0 || l2_off > 64)
     return -1;
-  memcpy(out, b.insns, b.n * sizeof(out[0]));
-  return (int)b.n;
+  struct bpf_prog_buf b = {.n = 0, .nouts = 0};
+  emit(&b, BPF_MOV64_REG(BPF_REG_6, BPF_REG_1));
+  emit(&b, BPF_LDX_MEM(BPF_W, BPF_REG_1, BPF_REG_6,
+                       (int16_t)offsetof(struct __sk_buff, protocol)));
+  size_t j_v6 = emit(&b, BPF_JMP_IMM(BPF_JEQ, BPF_REG_1, htons(ETH_P_IPV6), 0));
+  jump_out(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, htons(ETH_P_IP), 0));
+
+  emit_load_hdr(&b, l2_off, 20);
+  emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 0));
+  emit(&b, BPF_ALU32_IMM(BPF_AND, BPF_REG_1, 0xf0));
+  jump_out(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 0x40, 0));
+  emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 8));
+  jump_out(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 1, 0));
+  /* Multicast and broadcast from 224 up, then 169.254/16. */
+  emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 16));
+  jump_out(&b, BPF_JMP_IMM(BPF_JGE, BPF_REG_1, 224, 0));
+  size_t j_not_ll4 = emit(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 169, 0));
+  emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_2, BPF_REG_10, HDR_OFF + 17));
+  jump_out(&b, BPF_JMP_IMM(BPF_JEQ, BPF_REG_2, 254, 0));
+  patch(&b, j_not_ll4, b.n);
+  emit_set_ttl4(&b, l2_off, TTL_UP);
+  jump_out(&b, BPF_JMP_A(0));
+
+  patch(&b, j_v6, b.n);
+  emit_load_hdr(&b, l2_off, 40);
+  emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 0));
+  emit(&b, BPF_ALU32_IMM(BPF_AND, BPF_REG_1, 0xf0));
+  jump_out(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 0x60, 0));
+  emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 7));
+  jump_out(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 1, 0));
+  /* ff00::/8, then fe80::/10. */
+  emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_1, BPF_REG_10, HDR_OFF + 24));
+  jump_out(&b, BPF_JMP_IMM(BPF_JEQ, BPF_REG_1, 0xff, 0));
+  size_t j_not_ll6 = emit(&b, BPF_JMP_IMM(BPF_JNE, BPF_REG_1, 0xfe, 0));
+  emit(&b, BPF_LDX_MEM(BPF_B, BPF_REG_2, BPF_REG_10, HDR_OFF + 25));
+  emit(&b, BPF_ALU32_IMM(BPF_AND, BPF_REG_2, 0xc0));
+  jump_out(&b, BPF_JMP_IMM(BPF_JEQ, BPF_REG_2, 0x80, 0));
+  patch(&b, j_not_ll6, b.n);
+  emit_set_hl6(&b, l2_off, TTL_UP);
+  return finish(&b, out, max_insns);
 }
 
 static int bpf_load_sched_cls(const struct bpf_insn *insns, size_t count) {
@@ -416,15 +488,10 @@ static int iface_l2_off(int ifindex) {
   return 0;
 }
 
-/* Attach our ingress filter to one interface, creating clsact when absent. */
-static int bpf_attach_one(struct nl *nl, int ifindex, const char *src4,
-                          const char *src6, const char *local6) {
-  int l2 = iface_l2_off(ifindex);
-  if (l2 < 0)
-    return -1;
-  struct bpf_insn insns[128];
-  int n = ttl_bpf_build(src4, src6, local6, l2, insns,
-                        sizeof(insns) / sizeof(insns[0]));
+/* Load n insns and attach them under handle on one interface's ingress,
+ * creating clsact when absent. */
+static int attach_prog(struct nl *nl, int ifindex, const struct bpf_insn *insns,
+                       int n, uint32_t handle, const char *name) {
   if (n <= 0)
     return -1;
   int prog = bpf_load_sched_cls(insns, (size_t)n);
@@ -433,9 +500,21 @@ static int bpf_attach_one(struct nl *nl, int ifindex, const char *src4,
   int qret = tc_clsact_op(nl, ifindex, true);
   int ret = -1;
   if (qret == 0 || qret == -EEXIST)
-    ret = tc_bpf_attach(nl, ifindex, VAP_TC_HANDLE, prog, "vap_ttl");
+    ret = tc_bpf_attach(nl, ifindex, handle, prog, name);
   close(prog);
   return ret == 0 ? 0 : -1;
+}
+
+/* Attach our ingress filter to one interface. */
+static int bpf_attach_one(struct nl *nl, int ifindex, const char *src4,
+                          const char *src6, const char *local6) {
+  int l2 = iface_l2_off(ifindex);
+  if (l2 < 0)
+    return -1;
+  struct bpf_insn insns[128];
+  int n = ttl_bpf_build(src4, src6, local6, l2, insns,
+                        sizeof(insns) / sizeof(insns[0]));
+  return attach_prog(nl, ifindex, insns, n, VAP_TC_HANDLE, "vap_ttl");
 }
 
 /* Managed mode gives no interface name: find the host interface(s) carrying
@@ -470,19 +549,27 @@ static int find_ifaces_for_net4(struct nl *nl, const char *src4, int *out,
 
 static int bpf_ifaces[16];
 static int bpf_nifaces;
+/* Where the upstream filter went, by index; see ttl_upstream. */
+static int up_ifs[2], up_n;
+static bool up_ok[2];
 
-static void bpf_clear(void) {
+/* Our filter under handle off every link, by its handle alone, so a stop
+ * finds it without knowing where the start put it. */
+static void bpf_clear(uint32_t handle) {
   struct nl nl;
   if (nl_open(&nl) < 0)
     return;
   struct if_nameindex *all = if_nameindex();
   if (all) {
     for (struct if_nameindex *i = all; i->if_index; i++)
-      tc_bpf_detach(&nl, (int)i->if_index, VAP_TC_HANDLE);
+      tc_bpf_detach(&nl, (int)i->if_index, handle);
     if_freenameindex(all);
   }
   nl_close(&nl);
-  bpf_nifaces = 0;
+  if (handle == VAP_TC_HANDLE)
+    bpf_nifaces = 0;
+  else
+    up_n = up_ifs[0] = up_ifs[1] = up_ok[0] = up_ok[1] = 0;
 }
 
 static bool iface_in(const int *ifaces, int n, int ifindex) {
@@ -582,14 +669,19 @@ static int ttl_mode;
 bool ttl_supported(void) { return ttl_bpf_supported() || ipt_ttl_supported(); }
 
 void ttl_clear(void) {
-  bpf_clear();
+  bpf_clear(VAP_TC_UP_HANDLE);
+  bpf_clear(VAP_TC_HANDLE);
   ipt_ttl_clear();
   ttl_mode = 0;
 }
 
 int ttl_apply(const char *iface, const char *src4, const char *src6,
               const char *local6) {
-  ttl_clear();
+  /* Not the upstream filter: a refresh that starts over lands here, and
+   * ttl_upstream is what moves that one. */
+  bpf_clear(VAP_TC_HANDLE);
+  ipt_ttl_clear();
+  ttl_mode = 0;
   if (bpf_apply(iface, src4, src6, local6) == 0) {
     ttl_mode = TTL_BPF;
     return TTL_BPF;
@@ -617,4 +709,82 @@ int ttl_refresh(const char *iface, const char *src4, const char *src6,
   if (ttl_mode == TTL_IPT)
     return ipt_ttl_refresh(src4, src6) == 0 ? TTL_IPT : -1;
   return ttl_apply(iface, src4, src6, local6);
+}
+
+static void up_filter_cb(const struct nlmsghdr *h, void *arg) {
+  if (h->nlmsg_type == RTM_NEWTFILTER &&
+      ((const struct tcmsg *)NLMSG_DATA(h))->tcm_handle == VAP_TC_UP_HANDLE)
+    *(bool *)arg = true;
+}
+
+/* Is the upstream filter on ifindex's ingress, in the kernel's own list? */
+static bool up_present(int ifindex) {
+  struct nl nl;
+  if (nl_open(&nl) < 0)
+    return true; /* cannot tell: leave it be rather than churn */
+  struct nl_req r;
+  struct tcmsg *t = nl_req_init(&r, RTM_GETTFILTER, 0, sizeof(*t));
+  t->tcm_family = AF_UNSPEC;
+  t->tcm_ifindex = ifindex;
+  t->tcm_parent = VAP_TC_PARENT;
+  /* A link with no clsact left dumps nothing, which reads as gone. */
+  bool on = false;
+  nl_dump(&nl, &r, up_filter_cb, &on);
+  nl_close(&nl);
+  return on;
+}
+
+bool ttl_up_attached(const char *iface) {
+  unsigned idx = if_nametoindex(iface);
+  return idx && up_present((int)idx);
+}
+
+int ttl_upstream(const struct upstream *up) {
+  int want[2] = {0, 0}, n = 0;
+  /* eBPF or nothing: no iptables rule runs before ip_forward's check. */
+  if (ttl_mode == TTL_BPF && up && up->table) {
+    /* Behind CLAT the IPv4 replies come out of v4-<iface> and the IPv6 ones
+     * arrive on <iface> itself. */
+    want[n++] = (int)if_nametoindex(up->iface);
+    if (strcmp(upstream_v6_iface(up), up->iface))
+      want[n++] = (int)if_nametoindex(upstream_v6_iface(up));
+  }
+  /* The monitor asks every beat: a link that came back under the same name
+   * has a new index, and its filter went with the old one. On the same links
+   * it only puts back a filter something else took off (a tc cleanup, a
+   * flushed clsact); one the link refused is not asked again. */
+  if (n == up_n && !memcmp(want, up_ifs, sizeof(want))) {
+    bool gone = false;
+    for (int i = 0; i < n; i++)
+      gone |= up_ok[i] && !up_present(want[i]);
+    if (!gone)
+      return 0;
+  }
+  bpf_clear(VAP_TC_UP_HANDLE);
+  /* Kept even when one is refused, so a refusal is warned once, not every
+   * beat; a new index tries again. */
+  memcpy(up_ifs, want, sizeof(want));
+  up_n = n;
+  struct nl nl;
+  if (n && nl_open(&nl) < 0)
+    return -1;
+  int ret = 0;
+  for (int i = 0; i < n; i++) {
+    int l2 = want[i] ? iface_l2_off(want[i]) : -1;
+    struct bpf_insn insns[128];
+    int len =
+        l2 < 0 ? -1
+               : ttl_bpf_build_up(l2, insns, sizeof(insns) / sizeof(insns[0]));
+    up_ok[i] = attach_prog(&nl, want[i], insns, len, VAP_TC_UP_HANDLE,
+                           "vap_ttl_up") == 0;
+    if (!up_ok[i]) {
+      vap_warn("TTL fix: replies arriving on %s with TTL 1 are not let "
+               "through.",
+               i ? upstream_v6_iface(up) : up->iface);
+      ret = -1;
+    }
+  }
+  if (n)
+    nl_close(&nl);
+  return ret;
 }

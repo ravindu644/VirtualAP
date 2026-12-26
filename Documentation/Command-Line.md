@@ -142,7 +142,8 @@ instead. Details: [IPv6](How-It-Works.md#ipv6).
 `-T 1` makes the clients' packets leave with TTL 64, the way the phone's own do, for carriers that
 count hotspot devices by TTL. It uses eBPF TC on modern kernels and falls back to the iptables TTL
 target; [`caps`](#caps) prints `ttl=1` when either works, and a start without them carries on
-without the fix. Details: [The TTL fix](How-It-Works.md#the-ttl-fix).
+without the fix. With eBPF, routed mode also lets through replies that an upstream sends with
+TTL 1. Details: [The TTL fix](How-It-Works.md#the-ttl-fix).
 
 ## stop
 

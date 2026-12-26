@@ -197,7 +197,7 @@ Engine (`src/`):
 - `net/`: `nl` (the rtnetlink transport, `nl_dump`, and the namespace helpers `netns_open`,
   `in_netns`), `link` (links, addresses and neighbours), `route` (routes, policy rules, and
   netd's tables: `upstream_resolve`, `upstream_v6_iface`), `ttl` (the TTL fix: eBPF TC ingress
-  program emitter/loader and fallback dispatch), `ipt/`, kept apart because on
+  program emitter/loader and fallback dispatch, and the upstream filter for TTL 1 networks), `ipt/`, kept apart because on
   musl the kernel's netfilter headers and libc's networking headers cannot meet in one file:
   `ipt` (the `ip_tables` engine), `ipt_rules` (FORWARD, MASQUERADE, the presence check, the
   NAT probe, `ipt_bin`, the iptables TTL fallback).

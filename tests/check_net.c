@@ -150,12 +150,8 @@ static int bpf_test_run(int prog_fd, uint8_t *pkt, size_t len) {
 #endif
 }
 
-static int bpf_load_test(const char *src4, const char *src6,
-                         const char *local6) {
+static int bpf_load_insns(const struct bpf_insn *insns, int n) {
 #ifdef __NR_bpf
-  struct bpf_insn insns[128];
-  int n = ttl_bpf_build(src4, src6, local6, ETH_HLEN, insns,
-                        sizeof(insns) / sizeof(insns[0]));
   if (n <= 0)
     return -1;
   union bpf_attr attr;
@@ -166,10 +162,16 @@ static int bpf_load_test(const char *src4, const char *src6,
   attr.license = (uint64_t)(uintptr_t) "GPL";
   return (int)syscall(__NR_bpf, BPF_PROG_LOAD, &attr, sizeof(attr));
 #else
-  (void)src4;
-  (void)src6;
+  (void)insns;
   return -1;
 #endif
+}
+
+static int bpf_load_test(const char *src4, const char *src6,
+                         const char *local6) {
+  struct bpf_insn insns[128];
+  return bpf_load_insns(
+      insns, ttl_bpf_build(src4, src6, local6, ETH_HLEN, insns, 128));
 }
 
 static bool bpf_can_load_sched_cls(void) {
@@ -332,6 +334,35 @@ static void test_ttl_bpf(void) {
     close(fd);
   }
 
+  /* The upstream filter: unicast with TTL 1 leaves with 64 and a good
+   * checksum; TTL 0 and 2, IGMP, link-local, MLD and NDP are left alone. */
+  struct bpf_insn up[128];
+  fd = bpf_load_insns(up, ttl_bpf_build_up(ETH_HLEN, up, 128));
+  CHECK(fd >= 0);
+  if (fd >= 0) {
+    uint8_t p4[34], p6[58];
+    make_eth_ip4(p4, 1, "1.1.1.1", "192.168.1.115");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 64 &&
+          ip4_csum(p4 + 14, 20) == 0);
+    make_eth_ip4(p4, 0, "1.1.1.1", "192.168.1.115");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 0);
+    make_eth_ip4(p4, 2, "1.1.1.1", "192.168.1.115");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 2);
+    make_eth_ip4(p4, 1, "192.168.1.1", "224.0.0.1");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 1);
+    make_eth_ip4(p4, 1, "169.254.1.2", "169.254.1.1");
+    CHECK(bpf_test_run(fd, p4, sizeof(p4)) == 0 && p4[22] == 1);
+    make_eth_ip6(p6, 1, 6, 0, "2001:db8::1", "2001:db8:1::5");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 64);
+    make_eth_ip6(p6, 1, 58, 143, "fe80::1", "ff02::16");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 1);
+    make_eth_ip6(p6, 1, 6, 0, "fe80::1", "fe80::2");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 1);
+    make_eth_ip6(p6, 255, 58, 135, "fe80::1", "2001:db8:1::5");
+    CHECK(bpf_test_run(fd, p6, sizeof(p6)) == 0 && p6[21] == 255);
+    close(fd);
+  }
+
 live_tc:
   /* Live TC attach, atomic replace (refresh), managed-mode subnet lookup
    * (iface=NULL), and clean detach on vt-p. */
@@ -362,7 +393,41 @@ live_tc:
                   "fd76:6170:42::1") == TTL_BPF);
   CHECK(ttl_refresh("vt-p", "192.168.42.0/24", "fd76:6170:42::/64",
                     "fd76:6170:42::1") == TTL_BPF);
+  /* The upstream filter goes on, stays on when nothing changed, follows its
+   * link back under the same name, outlives a refresh that starts over, goes
+   * on both CLAT links, and comes off with no upstream or ttl_clear. */
+  struct upstream ups = {.table = 1032};
+  snprintf(ups.iface, sizeof(ups.iface), "vt-u1");
+  CHECK(link_add_veth(&extra, "vt-u1", "vt-u2", -1, NULL, 0) == 0);
+  CHECK(ttl_upstream(&ups) == 0 && ttl_up_attached("vt-u1"));
+  CHECK(ttl_upstream(&ups) == 0 && ttl_up_attached("vt-u1"));
+  /* Someone else flushes clsact on the same link: the next beat puts it back. */
+  struct nl_req del;
+  struct tcmsg *q = nl_req_init(&del, RTM_DELQDISC, 0, sizeof(*q));
+  q->tcm_family = AF_UNSPEC;
+  q->tcm_ifindex = (int)if_nametoindex("vt-u1");
+  q->tcm_handle = TC_H_MAKE(TC_H_CLSACT, 0);
+  q->tcm_parent = TC_H_CLSACT;
+  nl_attr_str(&del, TCA_KIND, "clsact");
+  CHECK(nl_talk(&extra, &del) == 0 && !ttl_up_attached("vt-u1"));
+  CHECK(ttl_upstream(&ups) == 0 && ttl_up_attached("vt-u1"));
+  CHECK(link_del(&extra, "vt-u1") == 0);
+  CHECK(link_add_veth(&extra, "vt-u1", "vt-u2", -1, NULL, 0) == 0);
+  CHECK(ttl_upstream(&ups) == 0 && ttl_up_attached("vt-u1"));
+  CHECK(ttl_apply("vt-p", "192.168.42.0/24", NULL, NULL) == TTL_BPF);
+  CHECK(ttl_up_attached("vt-u1"));
+  CHECK(link_add_veth(&extra, "v4-vtc", "vtc", -1, NULL, 0) == 0);
+  snprintf(ups.iface, sizeof(ups.iface), "v4-vtc");
+  CHECK(ttl_upstream(&ups) == 0 && ttl_up_attached("v4-vtc") &&
+        ttl_up_attached("vtc") && !ttl_up_attached("vt-u1"));
+  ups.table = 0;
+  CHECK(ttl_upstream(&ups) == 0 && !ttl_up_attached("v4-vtc"));
+  ups.table = 1032;
+  CHECK(ttl_upstream(&ups) == 0 && ttl_up_attached("vtc"));
   ttl_clear();
+  CHECK(!ttl_up_attached("v4-vtc") && !ttl_up_attached("vtc"));
+  CHECK(link_del(&extra, "vt-u1") == 0);
+  CHECK(link_del(&extra, "v4-vtc") == 0);
   nl_close(&extra);
 }
 

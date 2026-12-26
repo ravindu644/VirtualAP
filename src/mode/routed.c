@@ -245,6 +245,8 @@ int routed_start(struct vap_opts *o, const struct subnet *lan,
     vap_log("  IPv6    : off");
 
   ap_ttl(o, AP_IFACE, net.net, v6.mode ? v6.net : NULL, v6.mode ? v6.gw : NULL);
+  if (!strcmp(o->ttl_fix, "1"))
+    ttl_upstream(&up);
   /* A stop that came during the last steps is still a stop. */
   if (ap_interrupted()) {
     routed_teardown(o);

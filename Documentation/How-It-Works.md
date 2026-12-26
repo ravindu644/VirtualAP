@@ -199,6 +199,19 @@ gateway, IPv6 link-local and RFC 4861 ICMPv6 NDP (types 133 to 137 with
 `hop_limit == 255`) traffic are left untouched. Prefix changes replace the TC filter
 atomically in place, and teardown deletes only VirtualAP's handle without removing `clsact`.
 
+Some upstreams send every packet with TTL 1, which stops sharing: the phone takes its own
+packets, but the kernel drops a forwarded one with TTL 1 in `ip_forward`, before `FORWARD`
+or any mangle rule sees it. In routed mode the TTL fix puts a second program, `vap_ttl_up`,
+on the upstream's ingress, which runs before that check, and raises TTL or hop limit 1
+to 64 on unicast. Multicast, broadcast and link-local keep theirs: IGMP and MLD send TTL 1
+on purpose. Behind CLAT it goes on both `v4-<iface>` and `<iface>`. The clients' IPv4
+replies still carry the phone's own address there, before conntrack undoes the NAT, so the
+phone's own packets are raised too, which changes nothing for them. The monitor moves it
+when the upstream changes or its link comes back with a new index, and puts it back when
+something else removes it from the same link. It is eBPF only, so the
+iptables fallback goes without it, and so does managed mode, where Droidspaces follows the
+upstream and the engine does not.
+
 When eBPF TC is unavailable (for example an older kernel without `clsact`/`cls_bpf` or a
 managed-mode topology with no matching host interface), the engine falls back to `iptables`
 mangle rules in a `vap_ttl` chain jumped from `FORWARD`, using `TTL` (`--ttl-set 64`) and
