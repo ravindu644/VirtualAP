@@ -43,7 +43,8 @@ const struct vap_key vap_keys[] = {
     {'T', "TTL_FIX", F(ttl_fix), "0", "<0|1>",
      "TTL fix: forwarded packets leave with TTL 64, so they\n"
      "look like the phone's own (0=off [default], 1=on).\n"
-     "Needs the kernel's TTL target; skipped when missing.",
+     "Uses eBPF TC, falling back to iptables TTL; skipped\n"
+     "when neither works.",
      0},
     {'6', "IPV6", F(ipv6), "1", "<0|1>",
      "IPv6 for clients (0=off, 1=on [default]): NAT66 on a\n"

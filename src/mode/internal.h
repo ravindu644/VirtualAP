@@ -20,6 +20,7 @@ bool name_printable(const char *s);
  * host from the container's address in these. */
 #define DS_NAT_NET "172.28.0.0/16"
 #define DS_NAT_NET6 "fd64:7370::/48"
+#define DS_NAT_GW6 "fd64:7370::1"
 
 /* Managed mode names, distinct from Droidspaces' own ds-br0/ds-lan. */
 #define VAP_BRIDGE "vap-br0"
@@ -90,8 +91,10 @@ void ap_plan_radio(const struct vap_opts *o, struct plan *p);
 int ap_state_save(struct state *st, const struct vap_opts *o,
                   const struct plan *p, const struct subnet *net);
 /* The TTL fix as -T asks, cleared first so turning it off takes effect on a
- * restart. src4 and src6 (or NULL) are the forwarded traffic's sources. */
-void ap_ttl(const struct vap_opts *o, const char *src4, const char *src6);
+ * restart. iface is the ingress link (NULL in managed mode to resolve from
+ * src4); src4 and src6 (or NULL) are the forwarded traffic's sources. */
+void ap_ttl(const struct vap_opts *o, const char *iface, const char *src4,
+            const char *src6, const char *local6);
 
 /* SIGINT and SIGTERM are held for the whole start and looked at between
  * steps, so a start told to stop always tears down and never leaves

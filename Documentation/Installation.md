@@ -15,8 +15,9 @@ removing it. What every screen does is in the [Android app guide](Usage-Android-
   and working, and the OpenWrt container from the
   [Droidspaces rootfs releases](https://github.com/Droidspaces/Droidspaces-rootfs-builder/releases)
   installed and running. Setting it up is in the [Recipes](Recipes.md).
-- **For the TTL fix:** a kernel built with `CONFIG_NETFILTER_XT_TARGET_HL`. The app tests for it
-  and greys the option out when it is missing, and the hotspot works the same without it. The
+- **For the TTL fix:** a kernel with eBPF TC support (built into stock Android GKI kernels)
+  or `CONFIG_NETFILTER_XT_TARGET_HL`. The app tests for both and greys the option out when
+  neither is available, and the hotspot works the same without it. The
   [full list of options](Troubleshooting.md#ttl-fix-is-greyed-out) is in Troubleshooting.
 
 ## Install the app
