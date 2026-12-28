@@ -151,7 +151,9 @@ def main_top(phone):
 
 def main_options(phone):
     phone.fling(-1)
-    phone.drag(px(phone, 523))
+    # In steps: a longer one would start on the Start button, which does not scroll
+    for _ in range(3):
+        phone.drag(px(phone, 220))
     # Stop above the Gateway MAC field rather than show a slice of it
     while find(string("gateway_mac_label")):
         phone.drag(-px(phone, 44))
@@ -163,7 +165,7 @@ def advanced(phone):
 
 def devices(phone):
     phone.fling(-1)
-    tap("clients_label")
+    tap("clients_title")
     return True
 
 
@@ -204,16 +206,20 @@ def covers(screen, phone):
         if not m:
             continue
         if n.cls == "EditText":
-            # The node is the whole field. Its text starts after the 48dp icon, on the button's line
+            # The node is the whole field. Its text starts 16dp in, on the button's line
             button = find(string("gateway_mac_generate"), screen)
             if not button:
                 die("a MAC field is only partly on screen, so it cannot be covered")
             mid = (button.y0 + button.y1) / 2
-            boxes.append((n.x0 + 49 * phone.dp, mid - 15 * phone.dp, 140 * phone.dp, 30 * phone.dp))
+            boxes.append((n.x0 + 15 * phone.dp, mid - 15 * phone.dp, 172 * phone.dp, 30 * phone.dp))
             continue
-        # One line of monospace. A line cut off at the edge reports the width that shows, so the
-        # widest letter of the lines beside it is the real one
+        # Monospace. A wrapped line reports the width of its longest part, so the widest letter of
+        # the lines beside it is the real one
         letter = max((o.x1 - o.x0) / len(o.text) for o in screen if o.x0 == n.x0 and len(o.text) >= 17)
+        # Wrapped, by its width or its height: the MAC can be anywhere in it, so all of it goes
+        if n.x1 - n.x0 < 0.97 * len(n.text) * letter or n.y1 - n.y0 > 3 * letter:
+            boxes.append((n.x0 - pad, n.y0 - pad / 2, n.x1 - n.x0 + 2 * pad, n.y1 - n.y0 + pad))
+            continue
         boxes.append((n.x0 + m.start() * letter - pad, n.y0 - pad / 2,
                       (m.end() - m.start()) * letter + 2 * pad, n.y1 - n.y0 + pad))
     hint = find(string("qr_scan_hint"), screen)
