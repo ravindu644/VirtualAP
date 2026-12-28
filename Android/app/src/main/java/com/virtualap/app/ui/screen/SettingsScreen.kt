@@ -190,7 +190,6 @@ fun SettingsScreen(
                     GroupDivider()
                     AccentColorPicker(
                         selectedPalette = themeState.themePalette,
-                        isDarkTheme = themeState.darkTheme,
                         onPaletteSelected = { prefs.themePalette = it.name }
                     )
                 }

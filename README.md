@@ -24,7 +24,7 @@ everything it changed.
 
 1. You need a rooted ARM phone on Android 8.0 or newer. The [installation guide](Documentation/Installation.md) has the rest.
 2. Install the APK from the [latest release](https://github.com/ravindu644/VirtualAP/releases/latest), open it and grant root. It sets itself up.
-3. Enter a network name and a password, pick an upstream and tap **Start Access Point**.
+3. Enter a network name and a password, pick an upstream and tap **Start access point**.
 
 For OpenWrt in charge, follow [Run OpenWrt as your hotspot's router](Documentation/Recipes.md#run-openwrt-as-your-hotspots-router).
 For scripts, see the [command line reference](Documentation/Command-Line.md).
@@ -69,7 +69,8 @@ Developers: [CONTRIBUTING.md](CONTRIBUTING.md) and [DESIGN.md](DESIGN.md).
 
 - [hostapd](https://w1.fi/hostapd/), the access point daemon, under the BSD license ([our fork](https://github.com/Droidspaces/hostapd-vap)).
 - [dnsmasq](https://thekelleys.org.uk/dnsmasq/doc.html), DHCP and DNS for the hotspot, under the GPL ([our fork](https://github.com/Droidspaces/dnsmasq-vap)).
-- [JetBrains Mono](https://www.jetbrains.com/lp/mono/), the log's typeface, under the [SIL Open Font License 1.1](https://scripts.sil.org/OFL).
+- [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex), the typeface of the app, under the [SIL Open Font License](https://openfontlicense.org).
+- [JetBrains Mono](https://www.jetbrains.com/lp/mono/), the monospace typeface in the app, under the [SIL Open Font License 1.1](https://scripts.sil.org/OFL).
 
 ## License
 

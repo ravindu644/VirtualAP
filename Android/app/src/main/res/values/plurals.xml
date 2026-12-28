@@ -5,6 +5,11 @@
         <item quantity="one">%1$d device connected</item>
         <item quantity="other">%1$d devices connected</item>
     </plurals>
+    <!-- Main screen, under Devices -->
+    <plurals name="clients_connected">
+        <item quantity="one">%1$d connected</item>
+        <item quantity="other">%1$d connected</item>
+    </plurals>
     <!-- The MAC address field, while it is not complete -->
     <plurals name="mac_digits_left">
         <item quantity="one">%1$d more to go</item>

@@ -5,7 +5,7 @@
     <string name="maintainer_name" translatable="false">ravindu644</string>
 
     <!-- Tagline, on the welcome screen and in Settings -->
-    <string name="app_subtitle">Your phone, an actual router</string>
+    <string name="app_subtitle">Your phone, an actual\u00A0router</string>
     <!-- A value nothing could read, such as a band or a container's name -->
     <string name="unknown">Unknown</string>
     <!-- Close button of a sheet or dialog, read out by a screen reader -->
@@ -31,19 +31,18 @@
     <string name="checking_root">Checking root access…</string>
     <string name="root_access_title">Root access</string>
     <string name="root_access_body">VirtualAP needs root to create the virtual interface and run the access point. Your root manager will ask you to allow it.</string>
-    <string name="root_check_body">VirtualAP needs root access to create virtual network interfaces and manage the AP.</string>
     <string name="root_denied">Root access denied</string>
     <string name="grant_root">Grant root access</string>
     <string name="check_root_again">Check again</string>
 
     <!-- Install screen, deploys the app's binaries to the phone -->
-    <string name="setup_title">Setting Up VirtualAP</string>
+    <string name="setup_title">Setting up VirtualAP</string>
     <string name="setup_installing_body">Deploying the static binaries. This takes a moment.</string>
-    <string name="installation_complete">Installation Complete</string>
+    <string name="installation_complete">Installation complete</string>
     <string name="setup_done_body">The backend is in place.</string>
-    <string name="installation_failed">Installation Failed</string>
+    <string name="installation_failed">Installation failed</string>
     <string name="done">Done</string>
-    <string name="retry">Retry</string>
+    <string name="retry">Try again</string>
     <!-- A broken build, seen only by whoever built the APK -->
     <string name="setup_no_binaries" translatable="false">No binaries found in assets/bin/%1$s/. Run scripts/build-static.sh and rebuild the APK.</string>
     <string name="setup_verify_failed">Verification failed: a binary is missing or not executable after install</string>
@@ -53,8 +52,8 @@
     <string name="setup_deploy_failed">Failed to deploy %1$s: %2$s</string>
 
     <!-- Main screen: the Start and Stop button -->
-    <string name="start_ap">Start Access Point</string>
-    <string name="stop_ap">Stop Access Point</string>
+    <string name="start_ap">Start access point</string>
+    <string name="stop_ap">Stop access point</string>
     <!-- Also the Quick Settings tile's subtitle while the access point starts -->
     <string name="starting">Starting…</string>
     <!-- Also the Quick Settings tile's subtitle while the access point stops -->
@@ -62,10 +61,10 @@
     <string name="enter_ssid_prompt">Enter a network name to get started</string>
 
     <!-- Main screen: the Access Point card. SSID is the Wi-Fi term for a network's name -->
-    <string name="access_point_title">Access Point</string>
-    <string name="ssid_label">Network Name (SSID)</string>
-    <string name="password_label">Password (8-63 chars)</string>
-    <string name="password_length_error">Must be 8-63 characters</string>
+    <string name="access_point_title">Access point</string>
+    <string name="ssid_label">Network name (SSID)</string>
+    <string name="password_label">Password</string>
+    <string name="password_length_error">Must be 8 to 63 characters</string>
     <string name="ssid_length_error">Too long for a network name</string>
     <string name="hide_password_desc">Hide password</string>
     <string name="show_password_desc">Show password</string>
@@ -73,7 +72,7 @@
     <string name="channel_label">Channel</string>
     <!-- Automatic: the app picks the channel, the width or the upstream -->
     <string name="auto_label">Auto</string>
-    <string name="width_label">Channel Width</string>
+    <string name="width_label">Channel width in MHz</string>
     <string name="security_label">Security</string>
     <!-- A Wi-Fi network with no password -->
     <string name="security_open">Open</string>
@@ -81,17 +80,14 @@
     <string name="security_wpa2">WPA2-Personal</string>
     <string name="security_wpa2_wpa3">WPA2/WPA3-Personal</string>
     <string name="security_wpa3">WPA3-Personal</string>
-    <string name="security_wpa3_hint">WPA3 may not work on every device. Some phones bring up the hotspot but clients fail to connect or get no IP, and older client devices may not join at all. Use WPA2-Personal for the best compatibility.</string>
+    <string name="security_wpa3_hint">Some phones start the hotspot but devices can\'t connect or get no address, and older devices may not join at all. WPA2-Personal works with the most devices.</string>
     <string name="band_2ghz">2.4 GHz</string>
     <string name="band_5ghz">5 GHz</string>
-    <string name="width_20">20 MHz</string>
-    <string name="width_40">40 MHz</string>
-    <string name="width_80">80 MHz</string>
 
     <!-- Main screen: the Upstream card. The upstream is the connection the hotspot's clients reach the internet through -->
     <string name="upstream_card_title">Upstream</string>
     <!-- A network interface of the phone, such as wlan0 or rmnet0 -->
-    <string name="upstream_interface_label">Upstream Interface</string>
+    <string name="upstream_interface_label">Upstream interface</string>
     <string name="upstream_auto">Auto (recommended)</string>
     <!-- A running Droidspaces container -->
     <string name="container_label">Container</string>
@@ -123,25 +119,24 @@
     <string name="gateway_ip6_desc">The container\'s address on the hotspot. Devices get addresses in its /64. Leave blank to let the container pick</string>
     <string name="gateway_ip6_placeholder" translatable="false">fd12:3456:789a:42::1</string>
     <string name="gateway_ip6_error">Enter a global or private IPv6 address (e.g. fd12:3456:789a:42::1)</string>
-    <string name="dns_servers_label">DNS Servers</string>
-    <string name="dns_servers_desc">Upstream DNS servers (comma-separated). Blank means 1.1.1.1 and 8.8.8.8.</string>
+    <string name="dns_servers_label">DNS servers</string>
+    <string name="dns_servers_desc">Separated by commas. Blank means 1.1.1.1 and 8.8.8.8.</string>
     <string name="dns_servers_placeholder">e.g. 1.1.1.1, 8.8.8.8</string>
     <string name="dns_servers_error">Enter valid IPv4 addresses separated by commas</string>
 
-    <!-- Main screen: the card of a running access point. Shown in capitals on a small status chip -->
+    <!-- Main screen: the first card, which says what the access point is doing -->
     <string name="status_running">Running</string>
-    <!-- When the access point came up. %1$s is the date and time the engine prints, such as 2026-11-04 14:05:33 -->
-    <string name="since_time">Since %1$s</string>
-    <!-- Beside the band, short for channel. %1$s is its number -->
-    <string name="channel_short">ch %1$s</string>
-    <!-- Beside the band. %1$s is the channel width -->
+    <!-- %1$s is how long, such as 2 h 14 min -->
+    <!-- Above the settings while the access point runs -->
+    <!-- After the band, as in "5 GHz, channel 36". %1$s is its number -->
+    <string name="channel_short">channel %1$s</string>
+    <!-- After the band. %1$s is the channel width -->
     <string name="width_mhz">%1$s MHz</string>
     <string name="gateway_label">Gateway</string>
     <string name="upstream_label">Upstream</string>
     <!-- Where the upstream would be, when a container runs the network. %1$s is the container's name -->
     <string name="upstream_managed_by">Managed by %1$s</string>
     <string name="interface_label">Interface</string>
-    <string name="clients_label">Clients</string>
     <!-- What tapping the number of clients does, read out by a screen reader -->
     <string name="clients_show">Show connected devices</string>
     <string name="clients_title">Devices</string>
@@ -156,7 +151,6 @@
     <string name="device_unblock_named">Unblock %1$s</string>
     <string name="block_failed">Could not change that. Try again</string>
     <!-- Removing a device from the allowed devices -->
-    <string name="device_remove">Remove</string>
     <string name="device_remove_named">Remove %1$s</string>
     <string name="hotspot_header">Hotspot</string>
     <string name="blocked_title">Blocked devices</string>
@@ -203,15 +197,15 @@
     <string name="qr_scan_hint">Scan with a phone camera to join</string>
 
     <!-- Logs: the sheet and its buttons. The log lines themselves come from the engine, in English -->
-    <string name="view_logs">View Logs</string>
+    <string name="view_logs">View logs</string>
     <string name="logs_title">Logs</string>
-    <string name="running_log_title">Running…</string>
+    <!-- The line under the title of the log sheet. %1$s is a time of day, such as 17:54 -->
     <string name="no_logs_msg">No log output yet.</string>
     <!-- The label Android keeps with the copied log on the clipboard -->
-    <string name="terminal_logs">Terminal Logs</string>
-    <string name="copy_logs">Copy Logs</string>
+    <string name="terminal_logs">VirtualAP logs</string>
+    <string name="copy_logs">Copy</string>
     <string name="logs_copied">Logs copied to clipboard</string>
-    <string name="clear_logs">Clear logs</string>
+    <string name="clear_logs">Clear</string>
     <!-- Added to the log when a command fails without saying why. English, as the rest of the log -->
     <string name="command_failed" translatable="false">Command exited with an error</string>
 
@@ -225,19 +219,17 @@
     <string name="appearance_header">Appearance</string>
     <string name="language">Language</string>
     <!-- The first choice in the language list: use the phone's language -->
-    <string name="system_default">System Default</string>
+    <string name="system_default">System default</string>
     <!-- The language list's buttons -->
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
     <string name="follow_system_theme_label">Follow system theme</string>
-    <string name="follow_system_theme_desc">Automatically match the system light/dark mode</string>
-    <string name="dark_mode_label">Dark mode</string>
-    <string name="dark_mode_desc">Force dark theme regardless of system setting</string>
+    <string name="dark_mode_label">Dark theme</string>
     <string name="amoled_mode_label">AMOLED mode</string>
-    <string name="amoled_mode_desc">Pure black backgrounds to save battery on OLED screens</string>
-    <string name="dynamic_color_label">Dynamic color</string>
-    <string name="dynamic_color_desc">Derive colors from your wallpaper (Material You)</string>
-    <string name="color_palette_header">Color palette</string>
+    <string name="amoled_mode_desc">Pure black background</string>
+    <string name="dynamic_color_label">System colors</string>
+    <string name="dynamic_color_desc">Match your wallpaper</string>
+    <string name="accent_color">Accent color</string>
     <!-- Names of the accent colour palettes -->
     <string name="palette_broccoli">Broccoli</string>
     <string name="palette_sand">Sand</string>
@@ -255,12 +247,22 @@
     <string name="about_virtualap">About VirtualAP</string>
     <string name="about_version" translatable="false">%1$s (%2$s)</string>
     <string name="about_description">Turn your rooted Android phone into a real wireless access point, powered by fully-static hostapd and dnsmasq binaries that run directly on Android.</string>
-    <string name="maintainer_header">Maintainer</string>
     <string name="maintainer_role">Maintainer</string>
-    <string name="source_code">Source Code</string>
+    <string name="source_code">Source code</string>
 
     <!-- Quick Settings tile and the running notification -->
     <string name="tile_configure_first">Set a network name and password in VirtualAP first</string>
     <!-- The notification channel's name in Android's settings -->
     <string name="notification_channel">Hotspot status</string>
+    <string name="root_check_body">VirtualAP needs root access to create virtual network interfaces and manage the AP.</string>
+    <string name="width_20">20 MHz</string>
+    <string name="width_40">40 MHz</string>
+    <string name="width_80">80 MHz</string>
+    <string name="since_time">Since %1$s</string>
+    <string name="clients_label">Clients</string>
+    <string name="device_remove">Remove</string>
+    <string name="running_log_title">Running…</string>
+    <string name="follow_system_theme_desc">Automatically match the system light/dark mode</string>
+    <string name="dark_mode_desc">Force dark theme regardless of system setting</string>
+    <string name="maintainer_header">Maintainer</string>
 </resources>

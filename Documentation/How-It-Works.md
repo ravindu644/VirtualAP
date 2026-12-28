@@ -419,5 +419,5 @@ the system, and on 8 to 12 AppCompat stores it itself and wraps the activity, no
 or services, so there the notification and the Quick Settings tile stay in the system language. On any
 version, a notification already up takes a new language at its next update.
 The log stays in English, it is what
-the engine printed. JetBrains Mono, for that log and the password on the QR sheet, is the only
-bundled font; every translated label is in the system font, so any script draws.
+the engine printed. Two fonts are bundled: Google Sans Flex for the labels, where a script it
+lacks falls back to the system's, and JetBrains Mono for the log and for addresses.

@@ -56,4 +56,8 @@ object PreferencesManager {
     var themePalette: String
         get() = str(Constants.KEY_THEME_PALETTE, "BROCCOLI")
         set(value) = prefs.edit { putString(Constants.KEY_THEME_PALETTE, value) }
+
+    var useSystemFont: Boolean
+        get() = bool(Constants.KEY_USE_SYSTEM_FONT, false)
+        set(value) = prefs.edit { putBoolean(Constants.KEY_USE_SYSTEM_FONT, value) }
 }

@@ -7,149 +7,30 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 
-/**
- * Blend two colors by the given ratio.
- * ratio=0 → returns this, ratio=1 → returns other.
- */
-@Suppress("NOTHING_TO_INLINE")
-private inline fun Color.blend(other: Color, ratio: Float): Color {
-    val inv = 1f - ratio
-    return Color(
-        red = red * inv + other.red * ratio,
-        green = green * inv + other.green * ratio,
-        blue = blue * inv + other.blue * ratio,
-        alpha = 1f
-    )
-}
-
-/**
- * Create a complete dark color scheme from the given [ThemePalette].
- * Derives tinted surfaces, containers, and on-colors from the palette primaries
- * to mimic Android's Monet-style full-scheme generation.
- */
-private fun darkColorSchemeFor(palette: ThemePalette): ColorScheme {
-    palette.fixedDark?.let { return it }
-    val p = palette.primaryDark
-    val s = palette.secondaryDark
-    val t = palette.tertiaryDark
-    val base = Color(0xFF121212) // M3 dark baseline
-
-    return darkColorScheme(
-        primary = p,
-        onPrimary = p.blend(Color.Black, 0.70f),
-        primaryContainer = p.blend(Color.Black, 0.40f),
-        onPrimaryContainer = p.blend(Color.White, 0.75f),
-
-        secondary = s,
-        onSecondary = s.blend(Color.Black, 0.70f),
-        secondaryContainer = s.blend(Color.Black, 0.40f),
-        onSecondaryContainer = s.blend(Color.White, 0.75f),
-
-        tertiary = t,
-        onTertiary = t.blend(Color.Black, 0.70f),
-        tertiaryContainer = t.blend(Color.Black, 0.40f),
-        onTertiaryContainer = t.blend(Color.White, 0.75f),
-
-        background = base.blend(p, 0.15f), // Heavier tint for "soul"
-        onBackground = Color(0xFFE2E2E6),
-        surface = base.blend(p, 0.15f),
-        onSurface = Color(0xFFE2E2E6),
-        surfaceVariant = Color(0xFF2B2B2F).blend(p, 0.25f), // More vibrant variant
-        onSurfaceVariant = Color(0xFFC6C6CA),
-
-        surfaceContainer = Color(0xFF1E1E22).blend(p, 0.20f),
-        surfaceContainerHigh = Color(0xFF282830).blend(p, 0.22f),
-        surfaceContainerHighest = Color(0xFF333338).blend(p, 0.25f),
-        surfaceContainerLow = Color(0xFF1A1A1E).blend(p, 0.18f),
-        surfaceContainerLowest = Color(0xFF0F0F13).blend(p, 0.15f),
-
-        outline = Color(0xFF8E8E93).blend(p, 0.35f),
-        outlineVariant = Color(0xFF46464A).blend(p, 0.30f),
-        inverseSurface = Color(0xFFE2E2E6),
-        inverseOnSurface = Color(0xFF303034),
-        inversePrimary = palette.primaryLight
-    )
-}
-
-/**
- * Create a complete light color scheme from the given [ThemePalette].
- * Derives tinted surfaces, containers, and on-colors from the palette primaries
- * to mimic Android's Monet-style full-scheme generation.
- */
-private fun lightColorSchemeFor(palette: ThemePalette): ColorScheme {
-    palette.fixedLight?.let { return it }
-    val p = palette.primaryLight
-    val s = palette.secondaryLight
-    val t = palette.tertiaryLight
-    val base = Color(0xFFFFFBFF) // M3 light baseline
-
-    return lightColorScheme(
-        primary = p,
-        onPrimary = p.blend(Color.White, 0.85f),
-        primaryContainer = p.blend(Color.White, 0.55f),
-        onPrimaryContainer = p.blend(Color.Black, 0.55f),
-
-        secondary = s,
-        onSecondary = s.blend(Color.White, 0.85f),
-        secondaryContainer = s.blend(Color.White, 0.55f),
-        onSecondaryContainer = s.blend(Color.Black, 0.55f),
-
-        tertiary = t,
-        onTertiary = t.blend(Color.White, 0.85f),
-        tertiaryContainer = t.blend(Color.White, 0.55f),
-        onTertiaryContainer = t.blend(Color.Black, 0.55f),
-
-        background = base.blend(p, 0.06f),
-        onBackground = Color(0xFF1B1B1F),
-        surface = base.blend(p, 0.06f),
-        onSurface = Color(0xFF1B1B1F),
-        surfaceVariant = Color(0xFFE4E1E6).blend(p, 0.15f),
-        onSurfaceVariant = Color(0xFF46464A),
-
-        surfaceContainer = Color(0xFFF0EDF1).blend(p, 0.10f),
-        surfaceContainerHigh = Color(0xFFEAE7EB).blend(p, 0.12f),
-        surfaceContainerHighest = Color(0xFFE4E1E6).blend(p, 0.14f),
-        surfaceContainerLow = Color(0xFFF6F3F7).blend(p, 0.08f),
-        surfaceContainerLowest = base.blend(p, 0.04f),
-
-        outline = Color(0xFF767680).blend(p, 0.22f),
-        outlineVariant = Color(0xFFC6C6CA).blend(p, 0.18f),
-        inverseSurface = Color(0xFF303034),
-        inverseOnSurface = Color(0xFFF2F0F4),
-        inversePrimary = palette.primaryDark
-    )
-}
-
-/** AMOLED collapses every surface to true black, so the accent has to carry the hierarchy on its own. */
-private fun ColorScheme.onBlack(): ColorScheme = copy(
-    background = Color.Black, surface = Color.Black, surfaceVariant = Color.Black,
-    surfaceContainer = Color.Black, surfaceContainerLow = Color.Black, surfaceContainerLowest = Color.Black,
-    surfaceContainerHigh = Color.Black, surfaceContainerHighest = Color.Black
+/** Light: white rows on a tinted screen, as in Android's Settings. Material has it the other way round. */
+private fun ColorScheme.withLightRows(): ColorScheme = copy(
+    background = surfaceContainer,
+    surface = surfaceContainer,
+    surfaceContainer = surfaceContainerLowest,
 )
 
-/** Dynamic colours on black: the containers are blended down hard to stay readable. */
-private fun amoledSchemeFrom(dynamic: ColorScheme): ColorScheme = dynamic.onBlack().copy(
-    primaryContainer = dynamic.primaryContainer.blend(Color.Black, 0.7f),
-    secondaryContainer = dynamic.secondaryContainer.blend(Color.Black, 0.7f),
-    tertiaryContainer = dynamic.tertiaryContainer.blend(Color.Black, 0.7f)
+/**
+ * AMOLED: a black screen with rows one step darker. Dialogs, sheets and menus keep the dark theme's
+ * colours: nothing has an outline, so one step darker too, they would hide the rows on them.
+ */
+private fun ColorScheme.amoled(): ColorScheme = copy(
+    background = AMOLED_BLACK,
+    surface = AMOLED_BLACK,
+    surfaceContainerLowest = AMOLED_BLACK,
+    surfaceContainerLow = surfaceContainerLowest,
+    surfaceContainer = surfaceContainerLow,
 )
-
-/** A fixed palette on black keeps a trace of its accent, so it is still recognisable. */
-private fun staticAmoledSchemeFor(palette: ThemePalette): ColorScheme {
-    val dark = darkColorSchemeFor(palette)
-    val p = dark.primary
-    return dark.onBlack().copy(
-        outlineVariant = p.copy(alpha = 0.25f),
-        primaryContainer = p.copy(alpha = 0.2f),
-        onPrimaryContainer = p.blend(Color.White, 0.85f)
-    )
-}
 
 @Composable
 fun VirtualAPTheme(
@@ -157,21 +38,19 @@ fun VirtualAPTheme(
     dynamicColor: Boolean = true,
     amoledMode: Boolean = false,
     themePalette: ThemePalette = ThemePalette.BROCCOLI,
+    systemFont: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    // The preference is already gated on Android 12; this is the call that would crash.
-    val dynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val amoled = amoledMode && darkTheme
 
-    val colorScheme = remember(darkTheme, dynamic, amoled, themePalette, context) {
-        when {
-            dynamic && amoled -> amoledSchemeFrom(dynamicDarkColorScheme(context))
-            dynamic && darkTheme -> dynamicDarkColorScheme(context)
-            dynamic -> dynamicLightColorScheme(context)
-            amoled -> staticAmoledSchemeFor(themePalette)
-            darkTheme -> darkColorSchemeFor(themePalette)
-            else -> lightColorSchemeFor(themePalette)
+    val colorScheme = remember(darkTheme, dynamicColor, amoledMode, themePalette, context) {
+        // The preference is already gated on Android 12; this is the call that would crash
+        val dynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        if (darkTheme) {
+            val dark = if (dynamic) dynamicDarkColorScheme(context) else themePalette.fixedDark
+            if (amoledMode) dark.amoled() else dark
+        } else {
+            (if (dynamic) dynamicLightColorScheme(context) else themePalette.fixedLight).withLightRows()
         }
     }
 
@@ -190,8 +69,9 @@ fun VirtualAPTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        typography = Typography,
+        // Its springs do not visibly overshoot: nothing in this app bounces
+        motionScheme = MotionScheme.standard(),
+        typography = if (systemFont) SystemTypography else Typography,
         content = content
     )
 }
