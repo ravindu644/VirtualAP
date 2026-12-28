@@ -24,19 +24,16 @@ removing it. What every screen does is in the [Android app guide](Usage-Android-
 
 1. Download the APK from the [latest release](https://github.com/ravindu644/VirtualAP/releases/latest)
    and install it.
-2. Open VirtualAP and tap **Get started**. Swipe through the three pages, or skip them, and tap
-   **Next**.
+2. Open VirtualAP and tap **Get started**. Go through the three pages with **Next** or a swipe.
 3. Tap **Grant root access** and allow VirtualAP when your root manager asks. KernelSU may not
-   ask: allow VirtualAP in its superuser list, go back to the app and tap
-   **Check again**.
-4. The app sets itself up on the "Setting Up VirtualAP" screen. It copies `virtualap`, `hostapd`
+   ask: allow VirtualAP in its superuser list, go back to the app, tap **Restart the app** and then
+   **Grant root access** again.
+4. The app sets itself up on the "Setting up VirtualAP" screen. It copies `virtualap`, `hostapd`
    and `dnsmasq` for your phone's arch to `/data/local/virtualap/bin` and installs the boot
-   module. When it says "Installation Complete", tap **Done**. There is nothing to flash and no
+   module. When it says "Installation complete", tap **Done**. There is nothing to flash and no
    reboot.
-5. On Android 13 and newer, allow notifications when asked. The running hotspot shows one, with
-   a **Stop Access Point** button.
 
-If the setup screen says "Installation Failed", the error is under the title. Tap **Retry**.
+If the setup screen says "Installation failed", the error is under the title. Tap **Try again**.
 
 You are on the main screen. Enter a network name and a password, pick the upstream and start
 the hotspot: the [Android app guide](Usage-Android-App.md) walks through it.

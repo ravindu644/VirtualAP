@@ -23,12 +23,12 @@ Keep **Network Mode** on **NAT (Default)**, give it a name, and finish the wizar
 **2. Start it.** Tap **Start** on its card. The card reads **RUNNING**.
 
 **3. Hand it the hotspot.** In VirtualAP, pull down on the main screen to refresh. The
-**Upstream** card now has an **Interface** | **Container** switch: pick **Container**, then your
+**Upstream** group now has an **Interface** | **Container** choice: pick **Container**, then your
 container in the **Container** list.
 
-**4. Start it.** Fill in **Network Name (SSID)** and **Password (8-63 chars)**, and tap **Start
-Access Point**. The card shows **RUNNING**, with **Upstream** reading "Managed by" and your
-container's name, and the **Gateway** address.
+**4. Start it.** Fill in **Network name (SSID)** and **Password**, and tap **Start access
+point**. The first card says **Running for** and how long, with **Upstream** reading "Managed by"
+and your container's name, and the **Gateway** address.
 
 **5. Open LuCI.** Join the hotspot from a laptop or another phone and open `http://` and the
 gateway address, `http://192.168.42.1` unless you chose another. Log in as `root`. Set a
@@ -99,18 +99,18 @@ moves OpenWrt onto it, and every device on the hotspot is behind the VPN a momen
 ### Windows asks about a new network every time
 
 Each start gives the router's hotspot port a new random MAC, and Windows remembers networks by the
-gateway's MAC. In the **Advanced** card, tap the refresh button in **Gateway MAC**: the address it
+gateway's MAC. Under **Advanced**, tap the refresh button in **Gateway MAC**: the address it
 fills in is kept from then on. The field shows only with the **Container** upstream.
 
 If it doesn't work:
 
-- **No Container switch on the Upstream card.** No container is running. Start it in Droidspaces
+- **No Container choice under Upstream.** No container is running. Start it in Droidspaces
   and pull down to refresh. With one saved but stopped, the log says `Container '<name>' is not
   running - start it first.`
 - **Devices join but get no internet.** Check the container has internet first, in its terminal.
   A container built elsewhere may lack OpenWrt's iptables firewall: the log then says to run
   `opkg update && opkg install iptables-zz-legacy firewall` inside it.
-- **LuCI does not load.** Use `http://`, and the address the **Gateway** row shows.
+- **LuCI does not load.** Use `http://`, and the address the **Gateway** line shows.
 
 From a root shell, with the container named `OpenWrt`:
 
@@ -126,11 +126,11 @@ on the TV, the console or the laptop.
 
 **1. Start your VPN app.** Its interface, usually `tun0`, now exists.
 
-**2. Pick it.** In the **Upstream** card, pick `tun0` in **Upstream Interface**, after choosing
-**Interface** if the card has the **Interface** | **Container** switch. **Auto (recommended)**
+**2. Pick it.** Under **Upstream**, pick `tun0` in **Upstream interface**, after choosing
+**Interface** if the **Interface** | **Container** choice is there. **Auto (recommended)**
 never picks a VPN, so it has to be chosen by name.
 
-**3. Start the hotspot.** The running card's **Upstream** row reads `tun0`.
+**3. Start the hotspot.** The first card's **Upstream** line reads `tun0`.
 
 While the VPN is off, hotspot devices get no internet at all, rather than leaking out through
 mobile data; they are back online as soon as `tun0` returns. For a VPN that switches itself on and
@@ -157,7 +157,7 @@ Pick `wlan0` instead to keep the hotspot off mobile data when the Wi-Fi drops.
 **3. Pick the band the Wi-Fi is on, and leave Channel on Auto.** Most phone chips can only
 broadcast on the channel they are connected on, so the hotspot follows it.
 
-**4. Start the hotspot.** The **Band** row on the running card shows the band and the channel it
+**4. Start the hotspot.** The **Band** line on the first card shows the band and the channel it
 took.
 
 If it doesn't work:
@@ -175,10 +175,10 @@ The gateway is the hotspot's address, the one devices send everything to. It sta
 every start, so port forwards, static leases and saved SSH targets keep working. Choose your own
 when the default clashes with another network you use.
 
-**1. Type it in Gateway IP** in the **Advanced** card, for example `192.168.100.1`. Blank means
+**1. Type it in Gateway IP** under **Advanced**, for example `192.168.100.1`. Blank means
 `192.168.42.1`. Devices get addresses in the same /24.
 
-**2. Start the hotspot.** The **Gateway** row on the running card shows it. With the
+**2. Start the hotspot.** The **Gateway** line on the first card shows it. With the
 **Container** upstream, it is also OpenWrt's `vaplan` address.
 
 From a root shell: `/data/local/virtualap/bin/virtualap start -g 192.168.100.1`
@@ -188,7 +188,7 @@ From a root shell: `/data/local/virtualap/bin/virtualap start -g 192.168.100.1`
 Some operators spot tethered devices by their packets' TTL, a counter each router takes one off.
 The **TTL fix** sends your devices' traffic out with the same TTL as the phone's own.
 
-**1. Turn on TTL fix** in the **Advanced** card. When it reads "Not supported by this kernel", the
+**1. Turn on TTL fix** under **Advanced**. When it reads "Not supported by this kernel", the
 kernel lacks it and the hotspot works the same without it.
 [The TTL fix](How-It-Works.md#the-ttl-fix) has the details.
 
@@ -206,9 +206,9 @@ From a root shell, `caps` prints `ttl=1` when the kernel has it:
 
 Anyone without the password is already out; this keeps out a device that has it, too.
 
-**1. Find a device's MAC address.** With it connected, tap the **Clients** count, then the device,
-to copy its address. Phones use a different random address for each network, so the one that
-counts is the one in its Wi-Fi details for this hotspot.
+**1. Find a device's MAC address.** With it connected, tap **Devices** on the first card, then the
+device, to copy its address. Phones use a different random address for each network, so the one
+that counts is the one in its Wi-Fi details for this hotspot.
 
 **2. Add it.** Open Settings (the gear), **Allowed devices**, **Add device**, paste the address,
 give it a name if you like, and tap **Add**.

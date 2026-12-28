@@ -1,14 +1,15 @@
 # Troubleshooting
 
-Each entry starts with what you see, in the app or in its log (the page icon at the top of the
-main screen), then the cause and the fix. If yours is not here, see [Getting help](#getting-help).
+Each entry starts with what you see, in the app or in its log (the page icon on the first
+card of the main screen), then the cause and the fix. If yours is not here, see
+[Getting help](#getting-help).
 
-## "Root access denied" or "Installation Failed"
+## "Root access denied" or "Installation failed"
 
-Your root manager refused VirtualAP: allow it there, then tap **Check again**. On
-**Installation Failed**, the line under the title is what the root shell printed while copying
-the binaries to `/data/local/virtualap`. Tap **Retry**, and open an issue with that line if it
-comes back.
+Your root manager refused VirtualAP: allow it there, tap **Restart the app**, then **Grant root
+access**. On **Installation failed**, the line under the title is what the root shell printed while
+copying the binaries to `/data/local/virtualap`. Tap **Try again**, and open an issue with that line
+if it comes back.
 
 ## The hotspot is not on the band or channel you picked
 
@@ -43,7 +44,7 @@ services**, **Wi-Fi scanning**. Or turn Wi-Fi on. Then start the hotspot again.
 the access point, writes the reason to `/data/local/virtualap/logs/hostapd.log`, also when the
 firmware refuses late and kills it after the start said it was running.
 
-**Fix.** Set **Band** to **2.4 GHz**, **Channel** and **Channel Width** to **Auto**.
+**Fix.** Set **Band** to **2.4 GHz**, **Channel** and **Channel width in MHz** to **Auto**.
 `STA is on 2.4GHz (channel 6) - 5GHz AP would need different-band concurrency` means the chip
 may not run 5 GHz while its Wi-Fi is on 2.4 GHz. `Failed to create ap0 - chip/driver may not
 support AP mode.` means the driver refused the hotspot interface itself, which VirtualAP cannot
@@ -56,18 +57,18 @@ work around.
 
 **Cause.** The phone has no network to share yet. On **Auto (recommended)** VirtualAP takes the
 first one that comes up and logs `Upstream: <interface>`. With an interface picked under
-**Upstream Interface**, it waits for that one and never sends the traffic anywhere else.
+**Upstream interface**, it waits for that one and never sends the traffic anywhere else.
 
 **Fix.** Wait, connect the phone to a network, or pick **Auto (recommended)**.
 
 **The phone has internet and the devices do not?** Some networks, often public Wi-Fi that lets
 devices in by MAC address, send everything with TTL 1, which the phone takes for itself but
-cannot pass on. Turn on **TTL fix** in the **Advanced** card and start the hotspot again. It
+cannot pass on. Turn on **TTL fix** under **Advanced** and start the hotspot again. It
 works in routed mode on kernels where the TTL fix uses eBPF, the log's `TTL fix : ... (eBPF)`.
 [The TTL fix](How-It-Works.md#the-ttl-fix) has the details.
 
 **Not through your VPN?** Auto never picks a VPN. Pick its interface, usually `tun0`, under
-**Upstream Interface**; it is listed only while the VPN is connected. In managed mode the
+**Upstream interface**; it is listed only while the VPN is connected. In managed mode the
 container's upstream is set in Droidspaces.
 
 ## Devices that join with the screen off get no IPv6
@@ -109,7 +110,7 @@ Droidspaces, then pull down on VirtualAP's main screen. A start can also stop wi
 
 ## Managed mode: LuCI does not open
 
-From a device on the hotspot, open `http://` and the **Gateway IP** from the **Advanced** card,
+From a device on the hotspot, open `http://` and the **Gateway IP** from **Advanced**,
 `192.168.42.1` when it is blank. The log should show
 `Provisioning OpenWrt LAN (<gateway>) on vaplan0...`. Without it, the container is not OpenWrt,
 and it has to set `vaplan0` up itself. `OpenWrt provisioning hit issues - check the container.`
@@ -118,8 +119,8 @@ means the setup stopped partway: restart the hotspot, and open an issue if it re
 ## Windows sees a new network every start
 
 In managed mode a blank **Gateway MAC** means a new random one on every start, and Windows
-remembers a network by its gateway's MAC. Tap the refresh button in that field, in the **Advanced**
-card, to keep one. `Could not set the gateway MAC to ..., keeping a random one.` or `... is the
+remembers a network by its gateway's MAC. Tap the refresh button in that field, under
+**Advanced**, to keep one. `Could not set the gateway MAC to ..., keeping a random one.` or `... is the
 hotspot radio's own` means that address was refused: type another.
 
 ## Devices fail to connect with WPA3
@@ -176,7 +177,7 @@ it out for good, change the password.
 
 ## Getting help
 
-1. Open the log sheet and tap **Copy Logs** right after the problem.
+1. Open the log sheet and tap **Copy** right after the problem.
 2. Collect `/data/local/virtualap/logs/`: `ap.log` (what the app showed, reset on each start),
    `hostapd.log`, `dnsmasq.log` and `boot-module.log`. Each is described in
    [On the phone](How-It-Works.md#on-the-phone).
