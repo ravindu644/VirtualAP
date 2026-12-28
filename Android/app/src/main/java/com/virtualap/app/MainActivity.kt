@@ -42,14 +42,12 @@ import com.virtualap.app.ui.screen.SetupScreen
 import com.virtualap.app.ui.screen.WelcomeScreen
 import com.virtualap.app.ui.theme.VirtualAPTheme
 import com.virtualap.app.ui.theme.rememberThemeState
-import com.virtualap.app.ui.util.FullScreenLoading
 import com.virtualap.app.ui.util.rememberClearFocus
 import com.virtualap.app.ui.viewmodel.APViewModel
 import com.virtualap.app.ui.viewmodel.AppViewModel
-import com.virtualap.app.ui.viewmodel.InstallStatus
 import com.virtualap.app.util.RootStatus
 
-private enum class Screen { WELCOME, ROOT_CHECK, LOADING, SETUP, MAIN, SETTINGS }
+private enum class Screen { WELCOME, ROOT_CHECK, SETUP, MAIN, SETTINGS }
 
 class MainActivity : AppCompatActivity() {
     private val askNotifications =
@@ -97,8 +95,7 @@ class MainActivity : AppCompatActivity() {
                     val screen = when {
                         !appVm.welcomeDone -> Screen.WELCOME
                         appVm.rootStatus != RootStatus.Granted -> Screen.ROOT_CHECK
-                        appVm.installStatus == InstallStatus.Checking -> Screen.LOADING
-                        appVm.installStatus == InstallStatus.NotInstalled -> Screen.SETUP
+                        !appVm.installed -> Screen.SETUP
                         settings -> Screen.SETTINGS
                         else -> Screen.MAIN
                     }
@@ -141,7 +138,6 @@ class MainActivity : AppCompatActivity() {
                                 rootStatus = appVm.rootStatus,
                                 onCheck = { appVm.checkRoot(loud = true) }
                             )
-                            Screen.LOADING -> FullScreenLoading()
                             Screen.SETUP -> SetupScreen(onInstalled = { appVm.markInstalled() })
                             Screen.MAIN -> {
                                 LaunchedEffect(Unit) { askNotifications() }

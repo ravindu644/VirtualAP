@@ -15,34 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
-/** The one button that moves a page on, at its foot: filled, full width, on the screen's own colour. */
-@Composable
-fun PrimaryActionBottomBar(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    disabledContainerColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-    disabledContentColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-) {
-    PrimaryActionBottomBar(
-        onClick = onClick,
-        containerColor = if (enabled) MaterialTheme.colorScheme.primary else disabledContainerColor,
-        contentColor = if (enabled) MaterialTheme.colorScheme.onPrimary else disabledContentColor,
-        modifier = modifier,
-        enabled = enabled
-    ) {
-        ButtonLabel(label, icon)
-    }
-}
-
 /**
- * The same with the button's content from the caller, for a button that goes from an icon to a
- * loading indicator. The colours fade when a state changes them.
+ * The one button that moves a page on, at its foot: filled, full width, on the screen's own colour.
+ * Disabled keeps the colours it is given, and they fade when a state changes them.
  */
 @Composable
 fun PrimaryActionBottomBar(

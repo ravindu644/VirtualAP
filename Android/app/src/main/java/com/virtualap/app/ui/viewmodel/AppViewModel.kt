@@ -6,14 +6,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.virtualap.app.ui.util.withMinLoading
 import com.virtualap.app.util.APManager
 import com.virtualap.app.util.PreferencesManager
 import com.virtualap.app.util.RootChecker
 import com.virtualap.app.util.RootStatus
 import com.virtualap.app.util.VirtualAPInstaller
 import kotlinx.coroutines.launch
-
-enum class InstallStatus { Checking, NotInstalled, Installed }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = PreferencesManager
@@ -26,14 +25,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     // Seeded from what the last run recorded, so a returning user lands on the
-    // main screen at once; checkInstalled() corrects it when the binaries are gone.
-    var installStatus by mutableStateOf(
-        when {
-            !returning -> InstallStatus.Checking
-            VirtualAPInstaller.payloadUpdateAvailable(application) -> InstallStatus.NotInstalled
-            else -> InstallStatus.Installed
-        }
-    )
+    // main screen at once; checkRoot() corrects it when the binaries are gone. It
+    // counts only once root is granted.
+    var installed by mutableStateOf(returning && !VirtualAPInstaller.payloadUpdateAvailable(application))
         private set
 
     init {
@@ -53,31 +47,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Root first, then the payload. [loud] shows the Checking state and asks the
      * SU manager again (the first launch, the gate's button); the quiet form (pull
      * to refresh, the returning-user recheck) only moves the screen when an answer
-     * changed.
+     * changed. Both answers are in before the screen moves, so the gate hands over
+     * to the installer with its loader still up.
      */
     fun checkRoot(loud: Boolean = false) {
         viewModelScope.launch {
+            suspend fun look() = RootChecker.checkRootAccess(reprompt = loud).also {
+                if (it == RootStatus.Granted) installed = isInstalled()
+            }
             if (loud) rootStatus = RootStatus.Checking
-            val status = RootChecker.checkRootAccess(reprompt = loud)
+            val status = if (loud) withMinLoading { look() } else look()
             prefs.rootAvailable = status == RootStatus.Granted
             prefs.hasSeenRootCheck = true
             rootStatus = status
-            if (status == RootStatus.Granted) checkInstalled()
         }
     }
 
-    private fun checkInstalled() {
-        viewModelScope.launch {
-            // An outdated payload (APK update shipped new binaries) counts as
-            // not installed so the setup flow re-deploys them.
-            val installed = APManager.isInstalled() &&
-                !VirtualAPInstaller.payloadUpdateAvailable(getApplication())
-            installStatus = if (installed) InstallStatus.Installed else InstallStatus.NotInstalled
-        }
-    }
+    /** An outdated payload (APK update shipped new binaries) counts as not
+     *  installed so the setup flow re-deploys them. */
+    private suspend fun isInstalled() =
+        APManager.isInstalled() && !VirtualAPInstaller.payloadUpdateAvailable(getApplication())
 
     /** The installer recorded the deployed payload version; nothing else to flip. */
     fun markInstalled() {
-        installStatus = InstallStatus.Installed
+        installed = true
     }
 }

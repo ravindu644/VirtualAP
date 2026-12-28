@@ -21,10 +21,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Router
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.toPath
@@ -60,15 +61,17 @@ import com.virtualap.app.ui.component.SetupActionBar
 import com.virtualap.app.ui.component.SetupFrame
 import com.virtualap.app.ui.component.SetupFrameHeight
 import com.virtualap.app.ui.component.SetupGlyphSize
+import com.virtualap.app.ui.component.SetupHeroBox
 import com.virtualap.app.ui.component.SetupHeroSize
 import com.virtualap.app.ui.component.SetupPage
+import kotlinx.coroutines.launch
 
 private class Feature(val icon: ImageVector, val titleRes: Int, val descRes: Int)
 
 private val Features = listOf(
-    Feature(Icons.Default.Wifi, R.string.feat_upstream_title, R.string.feat_upstream_desc),
-    Feature(Icons.Default.Router, R.string.feat_openwrt_title, R.string.feat_openwrt_desc),
-    Feature(Icons.Default.Tune, R.string.feat_radio_title, R.string.feat_radio_desc),
+    Feature(Icons.Outlined.Wifi, R.string.feat_upstream_title, R.string.feat_upstream_desc),
+    Feature(Icons.Outlined.Router, R.string.feat_openwrt_title, R.string.feat_openwrt_desc),
+    Feature(Icons.Outlined.Tune, R.string.feat_radio_title, R.string.feat_radio_desc),
 )
 
 /* One preset per page, so a swipe always morphs between two different shapes. The welcome
@@ -89,6 +92,7 @@ private class HeroShape(private val pager: PagerState, private val enter: State<
 
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val page = pager.currentPage
+        // A spring can end a hair past its target, and a Morph only means anything in 0..1
         val entered = enter.value.coerceIn(0f, 1f)
         val morph: Morph
         val progress: Float
@@ -127,8 +131,8 @@ fun WelcomeScreen(onDone: () -> Unit) {
     val motion = MaterialTheme.motionScheme
     val pagerState = rememberPagerState { Features.size }
     val page = pagerState.currentPage
+    val scope = rememberCoroutineScope()
 
-    // The spatial spring overshoots; HeroShape clamps it, since Morph only means anything in 0..1.
     val enter = animateFloatAsState(
         targetValue = if (started) 1f else 0f,
         animationSpec = motion.defaultSpatialSpec(),
@@ -141,8 +145,20 @@ fun WelcomeScreen(onDone: () -> Unit) {
         bottomBar = {
             SetupActionBar(
                 label = stringResource(if (started) R.string.next else R.string.get_started),
-                icon = Icons.AutoMirrored.Filled.ArrowForward,
-                onClick = { if (started) onDone() else started = true }
+                icon = Icons.AutoMirrored.Outlined.ArrowForward,
+                onClick = {
+                    when {
+                        !started -> started = true
+                        page == Features.lastIndex -> onDone()
+                        // From the target, so a second tap during the turn goes one page further
+                        else -> scope.launch {
+                            pagerState.animateScrollToPage(
+                                (pagerState.targetPage + 1).coerceAtMost(Features.lastIndex),
+                                animationSpec = motion.slowSpatialSpec()
+                            )
+                        }
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -167,7 +183,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
                     enter = fadeIn(motion.defaultEffectsSpec()),
                     exit = fadeOut(motion.defaultEffectsSpec())
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Features.indices.forEach { i ->
                             val selected = i == page
                             val width by animateDpAsState(
@@ -178,10 +194,10 @@ fun WelcomeScreen(onDone: () -> Unit) {
                             Box(
                                 modifier = Modifier
                                     .size(width = width, height = 8.dp)
-                                    .clip(CircleShape)
                                     .background(
                                         if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant
+                                        else MaterialTheme.colorScheme.outline,
+                                        CircleShape
                                     )
                             )
                         }
@@ -192,8 +208,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
             // The shape sits behind the frame and never moves. The pages slide over it.
             Column(modifier = Modifier.height(SetupFrameHeight)) {
                 Box(
-                    modifier = Modifier
-                        .size(SetupHeroSize)
+                    modifier = SetupHeroBox
                         .clip(heroShape)
                         .background(MaterialTheme.colorScheme.primaryContainer)
                 )
@@ -224,8 +239,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
                 } else {
                     SetupFrame(
                         title = stringResource(R.string.app_subtitle),
-                        body = stringResource(R.string.welcome_body),
-                        titleStyle = MaterialTheme.typography.displaySmall
+                        body = stringResource(R.string.welcome_body)
                     ) {
                         // The adaptive icon keeps its artwork inside the safe zone, so
                         // drawing it at the hero size lands the glyph near the glyph size.

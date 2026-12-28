@@ -2,9 +2,9 @@ package com.virtualap.app.ui.screen
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -22,6 +22,7 @@ import com.virtualap.app.ui.component.SetupActionBar
 import com.virtualap.app.ui.component.SetupFrame
 import com.virtualap.app.ui.component.SetupHero
 import com.virtualap.app.ui.component.SetupPage
+import com.virtualap.app.ui.util.withMinLoading
 import com.virtualap.app.util.VirtualAPInstaller
 
 /** Deploys the binaries on first run and after an APK update. Left only through its button. */
@@ -32,7 +33,7 @@ fun SetupScreen(onInstalled: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt) {
         result = null
-        result = VirtualAPInstaller.install(context)
+        result = withMinLoading { VirtualAPInstaller.install(context) }
     }
     val failed = result?.isFailure == true
     val done = result != null
@@ -45,7 +46,7 @@ fun SetupScreen(onInstalled: () -> Unit) {
         bottomBar = {
             SetupActionBar(
                 label = stringResource(if (failed) R.string.retry else R.string.done),
-                icon = if (failed) Icons.Default.Refresh else Icons.Default.Check,
+                icon = if (failed) Icons.Outlined.Refresh else Icons.Outlined.Check,
                 onClick = { if (failed) attempt++ else onInstalled() },
                 visible = done
             )
@@ -64,12 +65,11 @@ fun SetupScreen(onInstalled: () -> Unit) {
                     !done -> stringResource(R.string.setup_installing_body)
                     failed -> result?.exceptionOrNull()?.let { it.message ?: it.toString() }.orEmpty()
                     else -> stringResource(R.string.setup_done_body)
-                },
-                bodyColor = if (failed) scheme.error else scheme.onSurfaceVariant
+                }
             ) {
                 SetupHero(
                     loading = !done,
-                    glyph = if (failed) Icons.Default.Close else Icons.Default.Check,
+                    glyph = if (failed) Icons.Outlined.Close else Icons.Outlined.Check,
                     container = if (failed) scheme.errorContainer else scheme.primaryContainer,
                     onContainer = if (failed) scheme.onErrorContainer else scheme.onPrimaryContainer
                 )

@@ -32,8 +32,9 @@
     <string name="root_access_title">Root access</string>
     <string name="root_access_body">VirtualAP needs root to create the virtual interface and run the access point. Your root manager will ask you to allow it.</string>
     <string name="root_denied">Root access denied</string>
+    <string name="root_denied_body">Allow VirtualAP in your root manager, then restart the app.</string>
     <string name="grant_root">Grant root access</string>
-    <string name="check_root_again">Check again</string>
+    <string name="restart_app">Restart the app</string>
 
     <!-- Install screen, deploys the app's binaries to the phone -->
     <string name="setup_title">Setting up VirtualAP</string>
@@ -284,5 +285,4 @@
     <string name="tile_configure_first">Set a network name and password in VirtualAP first</string>
     <!-- The notification channel's name in Android's settings -->
     <string name="notification_channel">Hotspot status</string>
-    <string name="root_check_body">VirtualAP needs root access to create virtual network interfaces and manage the AP.</string>
 </resources>
