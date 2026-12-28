@@ -1,7 +1,9 @@
 package com.virtualap.app
 
+import android.Manifest
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -33,7 +35,8 @@ class HotspotTileService : TileService() {
             render()
             return
         }
-        if (!PreferencesManager.rootAvailable || VirtualAPInstaller.payloadUpdateAvailable(this)) {
+        // The app asks for what is missing. A tile has no window to ask in.
+        if (!PreferencesManager.rootAvailable || VirtualAPInstaller.payloadUpdateAvailable(this) || !mayNotify()) {
             openApp()
             return
         }
@@ -62,6 +65,9 @@ class HotspotTileService : TileService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tile.stateDescription = subtitle
         tile.updateTile()
     }
+
+    private fun mayNotify() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     private fun openApp() {
         val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

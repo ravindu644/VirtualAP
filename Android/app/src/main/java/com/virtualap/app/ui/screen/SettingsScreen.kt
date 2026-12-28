@@ -61,6 +61,7 @@ import com.virtualap.app.ui.component.RadioRow
 import com.virtualap.app.ui.component.RowGroup
 import com.virtualap.app.ui.component.SettingsGroup
 import com.virtualap.app.ui.component.SwitchItem
+import com.virtualap.app.ui.component.rememberOperationNotificationGate
 import com.virtualap.app.ui.theme.rememberThemeState
 import com.virtualap.app.ui.viewmodel.APViewModel
 import com.virtualap.app.util.APManager
@@ -211,6 +212,7 @@ private fun HotspotAccessGroup(vm: APViewModel, snackbar: SnackbarHostState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.block_failed)
+    val operationGate = rememberOperationNotificationGate()
     // Runs a change, says so if it failed, and reloads what the page shows either way.
     fun act(action: suspend () -> Boolean) {
         scope.launch {
@@ -283,7 +285,11 @@ private fun HotspotAccessGroup(vm: APViewModel, snackbar: SnackbarHostState) {
             title = stringResource(R.string.start_at_boot_label),
             summary = stringResource(R.string.start_at_boot_desc),
             checked = vm.startAtBoot,
-            onCheckedChange = { enabled -> act { vm.updateStartAtBoot(enabled) } }
+            onCheckedChange = { enabled ->
+                // The boot itself has nobody to ask
+                if (enabled) operationGate { act { vm.updateStartAtBoot(true) } }
+                else act { vm.updateStartAtBoot(false) }
+            }
         )
     }
 

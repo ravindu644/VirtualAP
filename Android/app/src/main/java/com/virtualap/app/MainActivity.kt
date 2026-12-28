@@ -1,12 +1,8 @@
 package com.virtualap.app
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
@@ -50,17 +46,6 @@ import com.virtualap.app.util.RootStatus
 private enum class Screen { WELCOME, ROOT_CHECK, SETUP, MAIN, SETTINGS }
 
 class MainActivity : AppCompatActivity() {
-    private val askNotifications =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
-    /** Android 13+ hides the running notification until this is granted. Asked
-     *  once the main screen is up, so it never competes with the root prompt. */
-    private fun askNotifications() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
-        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-
     @OptIn(ExperimentalAnimationApi::class) // veilOut and unveilIn
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -139,14 +124,11 @@ class MainActivity : AppCompatActivity() {
                                 onCheck = { appVm.checkRoot(loud = true) }
                             )
                             Screen.SETUP -> SetupScreen(onInstalled = { appVm.markInstalled() })
-                            Screen.MAIN -> {
-                                LaunchedEffect(Unit) { askNotifications() }
-                                MainScreen(
-                                    vm = apVm,
-                                    onNavigateToSettings = { settings = true },
-                                    onRefresh = { appVm.checkRoot() }
-                                )
-                            }
+                            Screen.MAIN -> MainScreen(
+                                vm = apVm,
+                                onNavigateToSettings = { settings = true },
+                                onRefresh = { appVm.checkRoot() }
+                            )
                             Screen.SETTINGS -> SettingsScreen(vm = apVm, onBack = { settings = false })
                         }
                     }

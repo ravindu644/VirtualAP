@@ -38,6 +38,7 @@ import com.virtualap.app.ui.component.ButtonLabel
 import com.virtualap.app.ui.component.DsTopBar
 import com.virtualap.app.ui.component.PrimaryActionBottomBar
 import com.virtualap.app.ui.component.PullToRefreshWrapper
+import com.virtualap.app.ui.component.rememberOperationNotificationGate
 import com.virtualap.app.ui.util.FullScreenLoading
 import com.virtualap.app.ui.util.LoadingIndicator
 import com.virtualap.app.ui.util.LoadingSize
@@ -111,6 +112,7 @@ fun MainScreen(vm: APViewModel, onNavigateToSettings: () -> Unit, onRefresh: () 
 private fun StartStopBar(vm: APViewModel) {
     val colors = MaterialTheme.colorScheme
     val clearFocus = rememberClearFocus()
+    val operationGate = rememberOperationNotificationGate()
     val busy = vm.phase != Hotspot.Phase.IDLE
     // By the phase first: the 3 s poll can see the access point come or go before the action is over
     val stops = when (vm.phase) {
@@ -122,7 +124,7 @@ private fun StartStopBar(vm: APViewModel) {
     PrimaryActionBottomBar(
         onClick = {
             clearFocus()
-            if (stops) vm.stop() else vm.start()
+            if (stops) vm.stop() else operationGate { vm.start() }
         },
         // Busy keeps its colours: greyed out for a second or two, it would only flicker
         containerColor = when {

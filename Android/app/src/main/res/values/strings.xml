@@ -285,4 +285,9 @@
     <string name="tile_configure_first">Set a network name and password in VirtualAP first</string>
     <!-- The notification channel's name in Android's settings -->
     <string name="notification_channel">Hotspot status</string>
+    <!-- Dialog after the user said no to notifications, before the hotspot is started -->
+    <string name="notification_permission_title">Notification permission</string>
+    <string name="notification_permission_rationale">VirtualAP needs to show a notification for this. The hotspot keeps running when you close the app, and the notification says so, counts the connected devices and has a button to stop it.</string>
+    <!-- The button that lets the app send notifications, beside Cancel -->
+    <string name="allow">Allow</string>
 </resources>
