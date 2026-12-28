@@ -31,9 +31,18 @@ import kotlinx.coroutines.launch
 object Hotspot {
     enum class Phase { IDLE, STARTING, STOPPING }
 
+    /**
+     * The last start or stop, once it is over. [unread] is a failure whose log nobody has opened yet.
+     * [reached] is that the hotspot has been where the action wanted it, however it got there.
+     */
+    data class LastAction(val start: Boolean, val failed: Boolean, val unread: Boolean, val reached: Boolean, val endedAt: Long)
+
     var phase by mutableStateOf(Phase.IDLE)
         private set
     var status by mutableStateOf(APStatus())
+        private set
+    /** Null while an action runs, and until the first one. */
+    var last by mutableStateOf<LastAction?>(null)
         private set
     val actionLogs = mutableStateListOf<Pair<Int, String>>()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -58,21 +67,29 @@ object Hotspot {
     fun start(cfg: APConfig): Job? {
         if (phase != Phase.IDLE || !cfg.isValid()) return null
         enterPhase(Phase.STARTING)
+        last = null
         actionLogs.clear()
         return scope.launch {
-            if (!APManager.start(cfg, logger)) logFailure()
-            settle()
+            val ok = APManager.start(cfg, logger)
+            if (!ok) logFailure()
+            settle(start = true, ok)
         }
     }
 
     fun stop(): Job? {
         if (phase != Phase.IDLE) return null
         enterPhase(Phase.STOPPING)
+        last = null
         actionLogs.clear()
         return scope.launch {
-            if (!APManager.stop(logger)) logFailure()
-            settle()
+            val ok = APManager.stop(logger)
+            if (!ok) logFailure()
+            settle(start = false, ok)
         }
+    }
+
+    fun markLogRead() {
+        last = last?.copy(unread = false)
     }
 
     /** Re-read status; only a real change fans out to the tile and the
@@ -85,6 +102,7 @@ object Hotspot {
             syncTile()
             syncNotification()
         }
+        last?.let { if (it.start == s.running) last = it.copy(reached = true) }
         return s
     }
 
@@ -92,9 +110,10 @@ object Hotspot {
     // and stop removes that file before it exits, so status is current at once.
     // Fans out unconditionally: after a stop from the notification in a fresh
     // process the new status equals the default and would not count as a change.
-    private suspend fun settle() {
+    private suspend fun settle(start: Boolean, ok: Boolean) {
         synced = true
         status = APManager.getStatus()
+        last = LastAction(start, failed = !ok, unread = !ok, reached = start == status.running, endedAt = System.currentTimeMillis())
         enterPhase(Phase.IDLE)
         syncNotification()
     }

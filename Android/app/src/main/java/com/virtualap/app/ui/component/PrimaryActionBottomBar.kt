@@ -1,43 +1,24 @@
 package com.virtualap.app.ui.component
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.runtime.getValue
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/**
- * Shared "primary call-to-action" bottom bar: a full-width [Surface] with a top
- * divider and a rounded primary action button (icon + label). Replaces the same
- * Surface -> Column -> HorizontalDivider -> clickable Surface -> Box -> Row block
- * that was copy-pasted across the wizard/detail screens.
- *
- * [enabled] toggles the disabled colours; the setup flow passes its own disabled
- * pair so its button keeps one colour through a check.
- */
+/** The one button that moves a page on, at its foot: filled, full width, on the screen's own colour. */
 @Composable
 fun PrimaryActionBottomBar(
     label: String,
@@ -47,90 +28,48 @@ fun PrimaryActionBottomBar(
     enabled: Boolean = true,
     disabledContainerColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
     disabledContentColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-    barColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    dividerAlpha: Float = 0.25f,
-    shape: Shape = RoundedCornerShape(20.dp),
 ) {
-    val fg = if (enabled) MaterialTheme.colorScheme.onPrimary else disabledContentColor
     PrimaryActionBottomBar(
         onClick = onClick,
         containerColor = if (enabled) MaterialTheme.colorScheme.primary else disabledContainerColor,
+        contentColor = if (enabled) MaterialTheme.colorScheme.onPrimary else disabledContentColor,
         modifier = modifier,
-        enabled = enabled,
-        barColor = barColor,
-        dividerAlpha = dividerAlpha,
-        shape = shape
+        enabled = enabled
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = fg)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = fg
-        )
+        ButtonLabel(label, icon)
     }
 }
 
 /**
- * The same bar with the button's content supplied by the caller, for the save
- * bars that swap between an icon, a spinner and a check mark. [containerColor]
- * is animated, so a caller that changes it on a state change gets the fade for
- * free and does not have to run its own animateColorAsState.
+ * The same with the button's content from the caller, for a button that goes from an icon to a
+ * loading indicator. The colours fade when a state changes them.
  */
 @Composable
 fun PrimaryActionBottomBar(
     onClick: () -> Unit,
     containerColor: Color,
+    contentColor: Color,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    barColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    dividerAlpha: Float = 0.25f,
-    shape: Shape = RoundedCornerShape(20.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
-    val bg by animateColorAsState(
-        targetValue = containerColor,
-        animationSpec = tween(durationMillis = 250),
-        label = "bottom_bar_button"
-    )
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = barColor,
-        tonalElevation = 0.dp
+    val motion = MaterialTheme.motionScheme
+    val container by animateColorAsState(containerColor, motion.defaultEffectsSpec(), label = "action_container")
+    val onContainer by animateColorAsState(contentColor, motion.defaultEffectsSpec(), label = "action_content")
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            // As wide as the rows above it. A short window keeps the button but not all of the padding over and under it
+            .padding(horizontal = screenGutter(), vertical = if (isShortHeight()) 8.dp else 16.dp)
+            .navigationBarsPadding()
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = dividerAlpha),
-                thickness = 1.dp
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .clickable(enabled = enabled, onClick = onClick),
-                    shape = shape,
-                    color = bg,
-                    tonalElevation = 0.dp
-                ) {
-                    Box(
-                        modifier = Modifier.padding(vertical = 16.dp).fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            content = content
-                        )
-                    }
-                }
-            }
-        }
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            colors = ButtonDefaults.buttonColors(container, onContainer, container, onContainer),
+            content = content
+        )
     }
 }

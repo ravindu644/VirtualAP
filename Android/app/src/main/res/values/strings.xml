@@ -60,10 +60,11 @@
     <string name="stopping">Stopping…</string>
     <string name="enter_ssid_prompt">Enter a network name to get started</string>
 
-    <!-- Main screen: the Access Point card. SSID is the Wi-Fi term for a network's name -->
+    <!-- Main screen: the Access point group. SSID is the Wi-Fi term for a network's name -->
     <string name="access_point_title">Access point</string>
     <string name="ssid_label">Network name (SSID)</string>
     <string name="password_label">Password</string>
+    <string name="password_length_hint">8 to 63 characters</string>
     <string name="password_length_error">Must be 8 to 63 characters</string>
     <string name="ssid_length_error">Too long for a network name</string>
     <string name="hide_password_desc">Hide password</string>
@@ -80,11 +81,12 @@
     <string name="security_wpa2">WPA2-Personal</string>
     <string name="security_wpa2_wpa3">WPA2/WPA3-Personal</string>
     <string name="security_wpa3">WPA3-Personal</string>
+    <string name="security_wpa3_title">WPA3 may not work on every device</string>
     <string name="security_wpa3_hint">Some phones start the hotspot but devices can\'t connect or get no address, and older devices may not join at all. WPA2-Personal works with the most devices.</string>
     <string name="band_2ghz">2.4 GHz</string>
     <string name="band_5ghz">5 GHz</string>
 
-    <!-- Main screen: the Upstream card. The upstream is the connection the hotspot's clients reach the internet through -->
+    <!-- Main screen: the Upstream group. The upstream is the connection the hotspot's clients reach the internet through -->
     <string name="upstream_card_title">Upstream</string>
     <!-- A network interface of the phone, such as wlan0 or rmnet0 -->
     <string name="upstream_interface_label">Upstream interface</string>
@@ -94,7 +96,7 @@
     <string name="container_upstream_desc">This Droidspaces container manages DHCP, DNS and NAT for the hotspot.</string>
     <string name="interface_upstream_desc">VirtualAP handles DHCP, DNS and NAT over this interface.</string>
 
-    <!-- Main screen: the Advanced card -->
+    <!-- Main screen: the Advanced group -->
     <string name="advanced_settings_title">Advanced</string>
     <string name="hidden_ssid_label">Hide SSID</string>
     <string name="hidden_ssid_desc">Don\'t broadcast the network name, clients connect manually</string>
@@ -125,9 +127,25 @@
     <string name="dns_servers_error">Enter valid IPv4 addresses separated by commas</string>
 
     <!-- Main screen: the first card, which says what the access point is doing -->
+    <string name="ap_unnamed">New access point</string>
+    <string name="status_stopped">Stopped</string>
+    <string name="status_starting">Starting</string>
+    <string name="status_stopping">Stopping</string>
     <string name="status_running">Running</string>
     <!-- %1$s is how long, such as 2 h 14 min -->
+    <string name="running_for">Running for %1$s</string>
+    <!-- How long it has run, short enough for one line: %1$d days %2$d hours -->
+    <string name="duration_days_hours">%1$d d %2$d h</string>
+    <!-- %1$d hours %2$d minutes -->
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <!-- %1$d minutes -->
+    <string name="duration_minutes">%1$d min</string>
+    <!-- %1$d seconds -->
+    <string name="duration_seconds">%1$d s</string>
+    <string name="start_failed">Couldn\'t start</string>
+    <string name="stop_failed">Couldn\'t stop</string>
     <!-- Above the settings while the access point runs -->
+    <string name="config_locked">Stop the access point to change these.</string>
     <!-- After the band, as in "5 GHz, channel 36". %1$s is its number -->
     <string name="channel_short">channel %1$s</string>
     <!-- After the band. %1$s is the channel width -->
@@ -137,9 +155,10 @@
     <!-- Where the upstream would be, when a container runs the network. %1$s is the container's name -->
     <string name="upstream_managed_by">Managed by %1$s</string>
     <string name="interface_label">Interface</string>
-    <!-- What tapping the number of clients does, read out by a screen reader -->
+    <!-- What tapping the Devices row does, read out by a screen reader -->
     <string name="clients_show">Show connected devices</string>
     <string name="clients_title">Devices</string>
+    <string name="clients_nobody">Nobody is connected</string>
     <string name="clients_empty">No devices connected</string>
     <!-- Section headers in the devices list, with how many -->
     <string name="devices_connected">Connected (%1$d)</string>
@@ -199,10 +218,19 @@
     <!-- Logs: the sheet and its buttons. The log lines themselves come from the engine, in English -->
     <string name="view_logs">View logs</string>
     <string name="logs_title">Logs</string>
-    <!-- The line under the title of the log sheet. %1$s is a time of day, such as 17:54 -->
+    <!-- The line under the title of the log sheet: what the access point is doing, or did last -->
+    <string name="log_starting_now">Starting now</string>
+    <string name="log_stopping_now">Stopping now</string>
+    <!-- In these four, %1$s is a time of day, such as 17:54 -->
+    <string name="log_started_at">Started at %1$s</string>
+    <string name="log_stopped_at">Stopped at %1$s</string>
+    <string name="log_start_failed_at">Couldn\'t start at %1$s</string>
+    <string name="log_stop_failed_at">Couldn\'t stop at %1$s</string>
+    <string name="log_nothing_yet">Nothing has run yet</string>
     <string name="no_logs_msg">No log output yet.</string>
     <!-- The label Android keeps with the copied log on the clipboard -->
     <string name="terminal_logs">VirtualAP logs</string>
+    <!-- Buttons of the log sheet: copy the log to the clipboard, and empty it -->
     <string name="copy_logs">Copy</string>
     <string name="logs_copied">Logs copied to clipboard</string>
     <string name="clear_logs">Clear</string>
@@ -220,7 +248,7 @@
     <string name="language">Language</string>
     <!-- The first choice in the language list: use the phone's language -->
     <string name="system_default">System default</string>
-    <!-- The language list's buttons -->
+    <!-- Buttons of the language list and other dialogs -->
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
     <string name="follow_system_theme_label">Follow system theme</string>
@@ -255,13 +283,7 @@
     <!-- The notification channel's name in Android's settings -->
     <string name="notification_channel">Hotspot status</string>
     <string name="root_check_body">VirtualAP needs root access to create virtual network interfaces and manage the AP.</string>
-    <string name="width_20">20 MHz</string>
-    <string name="width_40">40 MHz</string>
-    <string name="width_80">80 MHz</string>
-    <string name="since_time">Since %1$s</string>
-    <string name="clients_label">Clients</string>
     <string name="device_remove">Remove</string>
-    <string name="running_log_title">Running…</string>
     <string name="follow_system_theme_desc">Automatically match the system light/dark mode</string>
     <string name="dark_mode_desc">Force dark theme regardless of system setting</string>
     <string name="maintainer_header">Maintainer</string>

@@ -214,8 +214,5 @@ fun SetupActionBar(
         enabled = visible,
         disabledContainerColor = MaterialTheme.colorScheme.primary,
         disabledContentColor = MaterialTheme.colorScheme.onPrimary,
-        barColor = Color.Transparent,
-        dividerAlpha = 0f,
-        shape = CircleShape
     )
 }

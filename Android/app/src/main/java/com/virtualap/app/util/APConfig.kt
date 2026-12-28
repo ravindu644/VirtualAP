@@ -35,9 +35,18 @@ data class APConfig(
     /** Everything the engine will reject on its own, checked before we shell out. */
     fun isValid(): Boolean =
         ssid.isNotBlank() && ssidFits() && passwordValid() && (ssid + password).none { it == '\n' || it == '\r' } &&
-            (gateway.isBlank() || isValidIpv4(gateway)) && isValidDnsList(dnsServers) &&
+            // A field the mode hides cannot hold back the start
+            (gateway.isBlank() || isValidIpv4(gateway)) && (containerMode || isValidDnsList(dnsServers)) &&
             (!containerMode || (containerName.isNotBlank() && (gatewayMac.isBlank() || isValidMac(gatewayMac)) &&
                 (ip6Gateway.isBlank() || isValidIp6Gateway(ip6Gateway))))
+
+    /** This config with every address the engine would refuse put back to the one in [saved]. */
+    fun withAddressesOf(saved: APConfig): APConfig = copy(
+        gateway = if (gateway.isBlank() || isValidIpv4(gateway)) gateway else saved.gateway,
+        dnsServers = if (isValidDnsList(dnsServers)) dnsServers else saved.dnsServers,
+        gatewayMac = if (gatewayMac.isBlank() || isValidMac(gatewayMac)) gatewayMac else saved.gatewayMac,
+        ip6Gateway = if (ip6Gateway.isBlank() || isValidIp6Gateway(ip6Gateway)) ip6Gateway else saved.ip6Gateway
+    )
 
     /** ap.conf, KEY='value' per line. The engine and the boot module read it. */
     fun toConf(): String = listOf(
@@ -48,8 +57,9 @@ data class APConfig(
         "BAND" to band,
         "CHANNEL" to channel,
         "WIDTH" to width,
-        "IP_GW" to gateway,
-        "DNS_SERVERS" to dnsServers,
+        "IP_GW" to gateway.trim(),
+        // Each mode hides fields of the other, so a half-typed one can still be here.
+        "DNS_SERVERS" to if (isValidDnsList(dnsServers)) dnsServers.trim() else "",
         "HIDDEN" to hidden.flag(),
         "SECURITY" to security,
         "PMF" to pmf.flag(),
@@ -57,9 +67,8 @@ data class APConfig(
         "IPV6" to ipv6.flag(),
         "WIFI_AWAKE" to wifiAwake.flag(),
         "CONTAINER" to if (containerMode) containerName else "",
-        // Routed mode hides the field, so a half-typed one can still be here.
         "GW_MAC" to if (isValidMac(gatewayMac)) gatewayMac else "",
-        "IP6_GW" to ip6Gateway
+        "IP6_GW" to if (isValidIp6Gateway(ip6Gateway)) ip6Gateway.trim() else ""
     ).joinToString("") { (key, value) -> "$key=${Backend.quote(value)}\n" }
 
     companion object {

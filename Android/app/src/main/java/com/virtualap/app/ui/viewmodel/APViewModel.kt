@@ -24,6 +24,7 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
     /** Session state lives in [Hotspot] so the tile and the screen agree. */
     val status get() = Hotspot.status
     val phase get() = Hotspot.phase
+    val lastAction get() = Hotspot.last
     val actionLogs get() = Hotspot.actionLogs
     var config by mutableStateOf(APConfig())
     var interfaces by mutableStateOf<List<NetworkIface>>(emptyList())
@@ -42,8 +43,6 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
     var allowOnly by mutableStateOf<Boolean?>(null)
         private set
     var startAtBoot by mutableStateOf(false)
-        private set
-    var showActionLogs by mutableStateOf(false)
         private set
     /** False until the first status/interfaces/containers fetch completes, so
      *  the UI can show a spinner instead of flashing stale "stopped" state. */
@@ -71,9 +70,13 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
             // After the load, so the defaults never reach ap.conf. A newer value cancels the
             // wait, so typing saves once, after the last key, and only what is valid is saved.
             launch {
+                // Without what a hand edit of ap.conf broke, or that would hold back every save
+                var saved = config.withAddressesOf(APConfig())
                 snapshotFlow { config }.drop(1).collectLatest {
                     delay(500)
-                    APManager.saveConfig(it)
+                    // A half-typed address holds back Start, and must not hold back every other setting too
+                    val cfg = it.withAddressesOf(saved)
+                    if (APManager.saveConfig(cfg)) saved = cfg
                 }
             }
             refreshAllNow()
@@ -113,6 +116,7 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
     /** Switch band: valid channels differ per band, so reset to Auto. A width
      *  the new band cannot carry (80 MHz on 2.4 GHz) goes back to Auto too. */
     fun selectBand(value: String) {
+        if (value == config.band) return
         config = config.copy(
             band = value, channel = "",
             width = APConfig.validWidthForBand(value, config.width)
@@ -120,17 +124,14 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun start() {
-        if (Hotspot.start(config) != null) showActionLogs = true
+        Hotspot.start(config)
     }
 
     fun stop() {
-        if (Hotspot.stop() != null) showActionLogs = true
+        Hotspot.stop()
     }
 
     fun clearLog() {
         Hotspot.actionLogs.clear()
     }
-
-    fun openLogSheet() { showActionLogs = true }
-    fun dismissActionLogs() { showActionLogs = false }
 }

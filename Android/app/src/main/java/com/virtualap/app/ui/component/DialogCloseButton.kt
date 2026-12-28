@@ -10,8 +10,8 @@ import com.virtualap.app.R
 
 /** The cross beside the title of what closes from the top: a log sheet, the About page. */
 @Composable
-fun DialogCloseButton(onClick: () -> Unit, enabled: Boolean = true) {
-    IconButton(onClick = onClick, enabled = enabled) {
+fun DialogCloseButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
         Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
     }
 }

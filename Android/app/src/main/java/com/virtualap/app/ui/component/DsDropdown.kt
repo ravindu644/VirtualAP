@@ -1,21 +1,16 @@
 package com.virtualap.app.ui.component
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -28,17 +23,15 @@ fun <T> DsDropdown(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
-    isError: Boolean = false,
     supportingText: String? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    // Which options are a machine's words, like an interface, and not the app's
+    mono: (T) -> Boolean = { false }
 ) {
     var expanded by remember { mutableStateOf(false) }
     // The menu fades out after a pick, and moving the check during that fade shifts two rows
     // at once. The open menu shows the selection it opened with, the field shows the new one.
     var menuSelected by remember { mutableStateOf(selected) }
-
-    val fieldShape = RoundedCornerShape(16.dp)
-    val fieldColors = DsTextFieldDefaults.colors()
 
     ExposedDropdownMenuBox(
         expanded = expanded && enabled,
@@ -54,13 +47,12 @@ fun <T> DsDropdown(
             onValueChange = {},
             readOnly = true,
             enabled = enabled,
-            isError = isError,
+            textStyle = if (mono(selected)) MonoFieldText else LocalTextStyle.current,
             label = { Text(label) },
             supportingText = supportingText?.let { { Text(it) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             leadingIcon = leadingIcon?.let { icon -> { Icon(icon, contentDescription = null) } },
-            shape = fieldShape,
-            colors = fieldColors,
+            shape = MaterialTheme.shapes.large,
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                 // The text field takes focus from a tap only after the double-tap timeout, so a
@@ -69,44 +61,44 @@ fun <T> DsDropdown(
                 .focusProperties { canFocus = expanded }
                 .fillMaxWidth()
         )
-        // Menus render on a translucent tinted surface by default, which turns muddy
-        // over a card: this forces an opaque one a step above the background.
-        val menuColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        }
-        MaterialTheme(
-            colorScheme = MaterialTheme.colorScheme.copy(
-                surface = menuColor, surfaceContainer = menuColor, surfaceTint = Color.Transparent
-            ),
-            shapes = MaterialTheme.shapes.copy(extraSmall = RoundedCornerShape(20.dp))
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
         ) {
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-            ) {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(displayName(option), fontWeight = FontWeight.Medium) },
-                        onClick = {
-                            onSelect(option)
-                            expanded = false
-                        },
-                        leadingIcon = if (option == menuSelected) {
-                            {
-                                Icon(
-                                    Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        } else null
-                    )
+            options.forEach { option ->
+                PickMenuItem(displayName(option), option == menuSelected, mono(option)) {
+                    onSelect(option)
+                    expanded = false
                 }
             }
         }
     }
+}
+
+/**
+ * One value of a menu that picks one, the current one filled, with a tick. Material's selectable item,
+ * because TalkBack reads it as selected or not.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PickMenuItem(label: String, selected: Boolean, mono: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    DropdownMenuItem(
+        selected = selected,
+        onClick = onClick,
+        text = { Text(label, style = if (mono) MonoFieldText else MaterialTheme.typography.bodyLarge) },
+        shapes = MenuDefaults.itemShapes(MaterialTheme.shapes.medium, MaterialTheme.shapes.medium),
+        // Holds the tick's place, so every label starts on one line
+        leadingIcon = { Spacer(Modifier.size(24.dp)) },
+        selectedLeadingIcon = { Icon(Icons.Outlined.Check, contentDescription = null) },
+        colors = MenuDefaults.selectableItemColors(
+            textColor = colors.onSurface,
+            containerColor = Color.Transparent,
+            selectedContainerColor = colors.secondaryContainer,
+            selectedTextColor = colors.onSecondaryContainer,
+            selectedLeadingIconColor = colors.onSecondaryContainer
+        )
+    )
 }
