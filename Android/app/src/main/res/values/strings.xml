@@ -258,6 +258,8 @@
     <string name="dynamic_color_label">System colors</string>
     <string name="dynamic_color_desc">Match your wallpaper</string>
     <string name="accent_color">Accent color</string>
+    <string name="system_font_label">Use system font</string>
+    <string name="system_font_desc">Match your phone\'s font</string>
     <!-- Names of the accent colour palettes -->
     <string name="palette_broccoli">Broccoli</string>
     <string name="palette_sand">Sand</string>
@@ -283,8 +285,4 @@
     <!-- The notification channel's name in Android's settings -->
     <string name="notification_channel">Hotspot status</string>
     <string name="root_check_body">VirtualAP needs root access to create virtual network interfaces and manage the AP.</string>
-    <string name="device_remove">Remove</string>
-    <string name="follow_system_theme_desc">Automatically match the system light/dark mode</string>
-    <string name="dark_mode_desc">Force dark theme regardless of system setting</string>
-    <string name="maintainer_header">Maintainer</string>
 </resources>

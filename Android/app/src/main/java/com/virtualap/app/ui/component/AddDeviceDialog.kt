@@ -1,14 +1,8 @@
 package com.virtualap.app.ui.component
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -21,22 +15,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
 import com.virtualap.app.R
-import com.virtualap.app.ui.theme.JetBrainsMono
+import com.virtualap.app.ui.theme.MonoSmall
 import com.virtualap.app.util.ApClient
 
 private const val MAC_DIGITS = 12
@@ -87,10 +76,18 @@ fun AddDeviceDialog(
     val listed = if (complete) list.find { it.mac == mac } else null
     val canAdd = complete && problem == null && listed == null
     val moving = canAdd && other.any { it.mac == mac }
+    val wrong = problem != null || listed != null
+    val left = MAC_DIGITS - digits.length
+    val supporting = when {
+        problem != null -> stringResource(problem)
+        listed != null -> stringResource(R.string.mac_listed, listed.name ?: stringResource(R.string.client_unnamed))
+        digits.isEmpty() -> stringResource(R.string.mac_help)
+        !complete -> pluralStringResource(R.plurals.mac_digits_left, left, left)
+        else -> null
+    }
 
     DsDialog(
         onDismiss = onDismiss,
-        modifier = Modifier.imePadding(),
         footer = {
             DialogFooterRow(
                 dismissLabel = stringResource(R.string.cancel),
@@ -102,11 +99,7 @@ fun AddDeviceDialog(
             )
         }
     ) {
-        Text(
-            text = stringResource(title),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
+        Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(
             value = digits,
             onValueChange = { typed ->
@@ -115,31 +108,14 @@ fun AddDeviceDialog(
                 if (hex.length <= MAC_DIGITS) digits = hex.lowercase()
             },
             label = { Text(stringResource(R.string.mac_label)) },
-            supportingText = {
-                when {
-                    problem != null -> Text(stringResource(problem))
-                    listed != null -> Text(
-                        stringResource(R.string.mac_listed, listed.name ?: stringResource(R.string.client_unnamed))
-                    )
-                    moving -> Text(stringResource(onOtherNote), color = MaterialTheme.colorScheme.tertiary)
-                    digits.isEmpty() -> Text(stringResource(R.string.mac_help))
-                    !complete -> {
-                        val left = MAC_DIGITS - digits.length
-                        Text(pluralStringResource(R.plurals.mac_digits_left, left, left))
-                    }
-                }
-            },
-            isError = problem != null || listed != null,
+            supportingText = supporting?.let { { Text(it) } },
+            isError = wrong,
+            trailingIcon = errorIcon(wrong),
             visualTransformation = MacColons,
-            textStyle = TextStyle(fontFamily = JetBrainsMono),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Ascii
-            ),
+            textStyle = MonoFieldText,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            colors = DsTextFieldDefaults.colors(),
+            shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
@@ -153,11 +129,15 @@ fun AddDeviceDialog(
             },
             label = { Text(stringResource(R.string.device_name_optional)) },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            colors = DsTextFieldDefaults.colors(),
+            shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth()
         )
-        Caption(stringResource(R.string.mac_random_note))
+        if (moving) WarningBlock(BlockMeaning.Info, stringResource(onOtherNote))
+        Text(
+            stringResource(R.string.mac_random_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -179,42 +159,26 @@ fun AllowOnlyDialog(unlisted: List<ApClient>, onDismiss: () -> Unit, onConfirm: 
             )
         }
     ) {
+        Text(stringResource(R.string.allow_only_confirm_title), style = MaterialTheme.typography.titleLarge)
         Text(
-            text = stringResource(R.string.allow_only_confirm_title),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
+            stringResource(R.string.allow_only_confirm_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(text = stringResource(R.string.allow_only_confirm_body), style = MaterialTheme.typography.bodyMedium)
-        Column {
+        RowGroup {
             unlisted.forEach { device ->
                 val ticked = device in kept
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .toggleable(
-                            value = ticked,
-                            role = Role.Checkbox,
-                            onValueChange = { if (it) kept.add(device) else kept.remove(device) }
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Checkbox(checked = ticked, onCheckedChange = null)
-                    Column {
-                        Text(
-                            text = device.name ?: stringResource(R.string.client_unnamed),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = device.mac,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = JetBrainsMono,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                }
+                GroupRow(
+                    title = device.name ?: stringResource(R.string.client_unnamed),
+                    modifier = Modifier.groupRow().toggleable(
+                        value = ticked,
+                        role = Role.Checkbox,
+                        onValueChange = { if (it) kept.add(device) else kept.remove(device) }
+                    ),
+                    leading = { Checkbox(checked = ticked, onCheckedChange = null) },
+                    supporting = device.mac,
+                    supportingStyle = MonoSmall
+                )
             }
         }
     }

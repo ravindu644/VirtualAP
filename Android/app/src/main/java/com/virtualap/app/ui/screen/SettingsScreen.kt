@@ -1,73 +1,48 @@
 package com.virtualap.app.ui.screen
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.ColorLens
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.ScreenLockPortrait
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.FontDownload
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.virtualap.app.BuildConfig
 import com.virtualap.app.R
 import com.virtualap.app.ui.component.AccentColorPicker
@@ -78,9 +53,14 @@ import com.virtualap.app.ui.component.BlockedDevicesSheet
 import com.virtualap.app.ui.component.DialogCloseButton
 import com.virtualap.app.ui.component.DialogFooterRow
 import com.virtualap.app.ui.component.DsDialog
-import com.virtualap.app.ui.component.SectionHeader
+import com.virtualap.app.ui.component.DsSnackbarHost
+import com.virtualap.app.ui.component.DsTopBar
+import com.virtualap.app.ui.component.GroupHeader
+import com.virtualap.app.ui.component.NavRow
+import com.virtualap.app.ui.component.RadioRow
+import com.virtualap.app.ui.component.RowGroup
+import com.virtualap.app.ui.component.SettingsGroup
 import com.virtualap.app.ui.component.SwitchItem
-import com.virtualap.app.ui.component.rememberDeviceAction
 import com.virtualap.app.ui.theme.rememberThemeState
 import com.virtualap.app.ui.viewmodel.APViewModel
 import com.virtualap.app.util.APManager
@@ -88,88 +68,62 @@ import com.virtualap.app.util.ApClient
 import com.virtualap.app.util.Hotspot
 import com.virtualap.app.util.LocaleHelper
 import com.virtualap.app.util.PreferencesManager
+import com.virtualap.app.util.openUrl
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
-    onBack: () -> Unit = {},
-    vm: APViewModel = viewModel()
-) {
+fun SettingsScreen(vm: APViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     // Writes go straight to prefs; the SharedPreferences listener behind
     // rememberThemeState() feeds them back into the theme, no restart needed.
     val prefs = PreferencesManager
     val themeState = rememberThemeState()
+    val snackbar = remember { SnackbarHostState() }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var chosenLanguage by remember { mutableStateOf<String?>(null) }
     val languages = remember { LocaleHelper.availableLanguages(context) }
 
     Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                }
-            )
-        }
+        topBar = { DsTopBar(stringResource(R.string.settings_title), onBack = onBack) },
+        snackbarHost = { DsSnackbarHost(snackbar) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(top = innerPadding.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
         ) {
-            SectionHeader(
-                text = stringResource(R.string.hotspot_header),
-                modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 8.dp)
-            )
-            HotspotAccessGroup(vm, raised = themeState.darkTheme)
-            Spacer(modifier = Modifier.height(8.dp))
-            SectionHeader(
-                text = stringResource(R.string.appearance_header),
-                modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 8.dp)
-            )
-            SettingsGroup(raised = themeState.darkTheme, modifier = Modifier.padding(horizontal = 16.dp)) {
+            GroupHeader(stringResource(R.string.hotspot_header))
+            HotspotAccessGroup(vm, snackbar)
+
+            GroupHeader(stringResource(R.string.appearance_header))
+            SettingsGroup {
                 val currentLanguage = LocaleHelper.currentLanguage()
                 NavRow(
-                    icon = Icons.Default.Translate,
+                    icon = Icons.Outlined.Translate,
                     title = stringResource(R.string.language),
                     value = languages.find { it.first == currentLanguage }?.second ?: stringResource(R.string.system_default),
                     onClick = { showLanguageDialog = true }
                 )
-                GroupDivider()
                 SwitchItem(
-                    icon = Icons.Default.BrightnessAuto,
+                    icon = Icons.Outlined.BrightnessAuto,
                     title = stringResource(R.string.follow_system_theme_label),
-                    summary = stringResource(R.string.follow_system_theme_desc),
                     checked = themeState.followSystemTheme,
                     onCheckedChange = { prefs.followSystemTheme = it }
                 )
                 if (!themeState.followSystemTheme) {
-                    GroupDivider()
                     SwitchItem(
-                        icon = Icons.Default.DarkMode,
+                        icon = Icons.Outlined.DarkMode,
                         title = stringResource(R.string.dark_mode_label),
-                        summary = stringResource(R.string.dark_mode_desc),
                         checked = themeState.darkTheme,
                         onCheckedChange = { prefs.darkTheme = it }
                     )
                 }
                 if (themeState.followSystemTheme || themeState.darkTheme) {
-                    GroupDivider()
                     SwitchItem(
-                        icon = Icons.Default.RadioButtonUnchecked,
+                        icon = Icons.Outlined.Contrast,
                         title = stringResource(R.string.amoled_mode_label),
                         summary = stringResource(R.string.amoled_mode_desc),
                         checked = themeState.amoledMode,
@@ -177,9 +131,8 @@ fun SettingsScreen(
                     )
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    GroupDivider()
                     SwitchItem(
-                        icon = Icons.Default.ColorLens,
+                        icon = Icons.Outlined.Palette,
                         title = stringResource(R.string.dynamic_color_label),
                         summary = stringResource(R.string.dynamic_color_desc),
                         checked = themeState.useDynamicColor,
@@ -187,41 +140,30 @@ fun SettingsScreen(
                     )
                 }
                 if (!themeState.useDynamicColor) {
-                    GroupDivider()
                     AccentColorPicker(
                         selectedPalette = themeState.themePalette,
                         onPaletteSelected = { prefs.themePalette = it.name }
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            SectionHeader(
-                text = stringResource(R.string.about_header),
-                modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 8.dp)
-            )
-            SettingsGroup(raised = themeState.darkTheme, modifier = Modifier.padding(horizontal = 16.dp)) {
-                ListItem(
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    leadingContent = { Icon(imageVector = Icons.Default.Info, contentDescription = null) },
-                    headlineContent = {
-                        Text(
-                            text = stringResource(R.string.about_virtualap),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    supportingContent = {
-                        Text(stringResource(
-                            R.string.about_version,
-                            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
-                            BuildConfig.GIT_REV
-                        ))
-                    },
-                    modifier = Modifier.clickable { showAboutDialog = true }
+                SwitchItem(
+                    icon = Icons.Outlined.FontDownload,
+                    title = stringResource(R.string.system_font_label),
+                    summary = stringResource(R.string.system_font_desc),
+                    checked = themeState.useSystemFont,
+                    onCheckedChange = { prefs.useSystemFont = it }
                 )
             }
-            Spacer(modifier = Modifier.height(24.dp))
+
+            GroupHeader(stringResource(R.string.about_header))
+            SettingsGroup {
+                NavRow(
+                    icon = Icons.Outlined.Info,
+                    title = stringResource(R.string.about_virtualap),
+                    value = stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.GIT_REV),
+                    mono = true,
+                    onClick = { showAboutDialog = true }
+                )
+            }
         }
     }
 
@@ -246,20 +188,6 @@ fun SettingsScreen(
     }
 }
 
-/** The grouped surface every settings section sits in (mirrors Droidspaces). */
-@Composable
-private fun SettingsGroup(raised: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = if (raised) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        tonalElevation = 0.dp
-    ) {
-        Column { content() }
-    }
-}
-
 private enum class DeviceListKind { BLOCKED, ALLOWED }
 
 @Composable
@@ -274,36 +202,47 @@ private fun deviceCount(list: List<ApClient>?): String = when {
  * and not in the sheets, so the rows follow every change, even one still running when a sheet closes.
  */
 @Composable
-private fun HotspotAccessGroup(vm: APViewModel, raised: Boolean) {
+private fun HotspotAccessGroup(vm: APViewModel, snackbar: SnackbarHostState) {
     var sheet by rememberSaveable { mutableStateOf<DeviceListKind?>(null) }
     var adding by rememberSaveable { mutableStateOf<DeviceListKind?>(null) }
     var unlisted by remember { mutableStateOf<List<ApClient>?>(null) }
     val blocked = vm.blocked
     val allowed = vm.allowed
-    val act = rememberDeviceAction(vm::refreshDeviceLists)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val failed = stringResource(R.string.block_failed)
+    // Runs a change, says so if it failed, and reloads what the page shows either way.
+    fun act(action: suspend () -> Boolean) {
+        scope.launch {
+            if (!action()) {
+                // A sheet is a window above the page and would hide the snackbar.
+                if (sheet != null) Toast.makeText(context, failed, Toast.LENGTH_SHORT).show()
+                else scope.launch { snackbar.showSnackbar(failed, duration = SnackbarDuration.Long) }
+            }
+            vm.refreshDeviceLists()
+        }
+    }
     // Each time a sheet opens too, so one that could not read its list can try again.
     LaunchedEffect(sheet) { vm.refreshDeviceLists() }
     val on = vm.allowOnly == true
     // Null is a list that could not be read, which says nothing about what is on it.
     val noneAllowed = allowed?.isEmpty() == true
 
-    SettingsGroup(raised = raised, modifier = Modifier.padding(horizontal = 16.dp)) {
+    SettingsGroup {
         NavRow(
-            icon = Icons.Default.Block,
+            icon = Icons.Outlined.Block,
             title = stringResource(R.string.blocked_title),
             value = if (on) stringResource(R.string.not_in_use) else deviceCount(blocked),
             onClick = { sheet = DeviceListKind.BLOCKED }
         )
-        GroupDivider()
         NavRow(
-            icon = Icons.Default.CheckCircle,
+            icon = Icons.Outlined.CheckCircle,
             title = stringResource(R.string.allowed_title),
             value = deviceCount(allowed),
             onClick = { sheet = DeviceListKind.ALLOWED }
         )
-        GroupDivider()
         SwitchItem(
-            icon = Icons.Default.Shield,
+            icon = Icons.Outlined.VerifiedUser,
             title = stringResource(R.string.allow_only_title),
             summary = stringResource(
                 when {
@@ -328,21 +267,19 @@ private fun HotspotAccessGroup(vm: APViewModel, raised: Boolean) {
             // off when the last device left, and this is the way to try again.
             enabled = on || !allowed.isNullOrEmpty()
         )
-        GroupDivider()
         // In ap.conf with the main screen's settings, so a boot start has it too. The
         // engine reads it at the start, so it is locked from then until the stop is over.
         val locked = vm.status.running || vm.phase != Hotspot.Phase.IDLE
         SwitchItem(
-            icon = Icons.Default.ScreenLockPortrait,
+            icon = Icons.Outlined.ScreenLockPortrait,
             title = stringResource(R.string.wifi_awake_label),
             summary = stringResource(if (locked) R.string.wifi_awake_running else R.string.wifi_awake_desc),
             checked = vm.config.wifiAwake,
             onCheckedChange = { vm.config = vm.config.copy(wifiAwake = it) },
             enabled = !locked
         )
-        GroupDivider()
         SwitchItem(
-            icon = Icons.Default.PowerSettingsNew,
+            icon = Icons.Outlined.PowerSettingsNew,
             title = stringResource(R.string.start_at_boot_label),
             summary = stringResource(R.string.start_at_boot_desc),
             checked = vm.startAtBoot,
@@ -394,39 +331,6 @@ private fun HotspotAccessGroup(vm: APViewModel, raised: Boolean) {
 }
 
 @Composable
-private fun GroupDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-    )
-}
-
-/** SwitchItem's metrics, so the group keeps one rhythm, with the current value in place of a summary. */
-@Composable
-private fun NavRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(imageVector = icon, contentDescription = null)
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-}
-
-@Composable
 private fun LanguagePickerDialog(languages: List<Pair<String, String>>, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     val options = listOf(LocaleHelper.SYSTEM to stringResource(R.string.system_default)) + languages
     val current = LocaleHelper.currentLanguage()
@@ -434,7 +338,6 @@ private fun LanguagePickerDialog(languages: List<Pair<String, String>>, onDismis
 
     DsDialog(
         onDismiss = onDismiss,
-        modifier = Modifier.heightIn(max = 560.dp),
         footer = {
             DialogFooterRow(
                 dismissLabel = stringResource(R.string.cancel),
@@ -444,50 +347,10 @@ private fun LanguagePickerDialog(languages: List<Pair<String, String>>, onDismis
             )
         }
     ) {
-        Text(
-            text = stringResource(R.string.language),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+        Text(stringResource(R.string.language), style = MaterialTheme.typography.titleLarge)
+        RowGroup(Modifier.selectableGroup()) {
             options.forEach { (tag, name) ->
-                val isSelected = selected == tag
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { selected = tag }),
-                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent,
-                    shape = RoundedCornerShape(16.dp),
-                    tonalElevation = 0.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // onClick = null makes the row the one control for a screen reader, but
-                        // also drops the radio's 48dp, which sets the row's height as in Droidspaces.
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = null,
-                            modifier = Modifier.size(48.dp),
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = MaterialTheme.colorScheme.primary,
-                                unselectedColor = MaterialTheme.colorScheme.outline
-                            )
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
+                RadioRow(title = name, selected = tag == selected, onClick = { selected = tag })
             }
         }
     }
@@ -496,82 +359,38 @@ private fun LanguagePickerDialog(languages: List<Pair<String, String>>, onDismis
 @Composable
 private fun AboutDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    // Deviates from the full-width dismiss rule: About is an info page, not a
-    // decision, so it closes from the header like the log sheet.
+    // About is an info page, not a decision, so it closes from the header like the log sheet.
     DsDialog(onDismiss = onDismiss) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = stringResource(R.string.app_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    stringResource(R.string.app_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             DialogCloseButton(onClick = onDismiss)
         }
         Text(
-            text = stringResource(R.string.about_description),
+            stringResource(R.string.about_description),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        SectionHeader(text = stringResource(R.string.maintainer_header))
-        SettingsGroup(raised = true) {
-            LinkRow(
-                icon = Icons.Default.Person,
+        RowGroup {
+            NavRow(
+                icon = Icons.Outlined.Person,
                 title = stringResource(R.string.maintainer_name),
-                subtitle = stringResource(R.string.maintainer_role),
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ravindu644"))) }
+                value = stringResource(R.string.maintainer_role),
+                external = true,
+                onClick = { context.openUrl("https://github.com/ravindu644") }
             )
-            GroupDivider()
-            LinkRow(
-                icon = Icons.Default.Code,
+            NavRow(
+                icon = Icons.Outlined.Code,
                 title = stringResource(R.string.source_code),
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ravindu644/VirtualAP"))) }
+                external = true,
+                onClick = { context.openUrl("https://github.com/ravindu644/VirtualAP") }
             )
         }
-    }
-}
-
-@Composable
-private fun LinkRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-            contentDescription = title,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-        )
     }
 }
