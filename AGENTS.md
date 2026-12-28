@@ -92,8 +92,7 @@ them, and each script's `--help` or first lines say how. A UI change retakes wha
 ## UI changes
 
 Anything visual in `Android/` follows [DESIGN.md](./DESIGN.md). Colours, type, spacing, radii and
-the action pill pattern are all specified there, and they were read out of the existing app rather
-than invented, so following them is also the smallest diff.
+every component are specified there.
 
 If a rule genuinely does not fit your case, deviate, but leave a comment at the site saying what
 the deviation buys and say it in the PR. An undocumented deviation is drift and the next

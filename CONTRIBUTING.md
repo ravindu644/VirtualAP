@@ -44,7 +44,7 @@ The four rules are in AGENTS.md, Style. On top of them:
 - App: state lives in a ViewModel, not in a stateful composable and not in a `util`
   singleton. Lists render with `LazyColumn` and stable keys. Colours come from
   `MaterialTheme.colorScheme`, type from `MaterialTheme.typography`, timings from
-  `AnimationUtils`, every other visual value from [DESIGN.md](./DESIGN.md). Any value that
+  `MaterialTheme.motionScheme`, every other visual value from [DESIGN.md](./DESIGN.md). Any value that
   reaches a root shell goes through `Backend.quote()` or an allow-list validator.
 
 Commits are signed off and prefixed as AGENTS.md, Commits, says.
@@ -78,72 +78,111 @@ This list answers "what do I call"; DESIGN.md answers "what should it look like"
 nothing here fits. The shared components were ported from Droidspaces; when a caller for one
 of its other components appears, copy the upstream file rather than writing a new one.
 
+Groups and rows:
+
+- `GroupHeader(text)`, `GroupIntro(text)`, `SettingsGroup { }` and `RowGroup { }` in
+  `ui/component/SettingsGroup.kt`: the label over a group, a line under that label, the group on a
+  page, and the group in a dialog or a sheet, which has no margins of its own.
+- `NavRow(title, onClick, icon, value, mono, external)`, `RadioRow(title, selected, onClick)`, both
+  there too, and `SwitchItem(icon, title, summary, checked, enabled, onCheckedChange)` in
+  `ui/component/SwitchItem.kt`: a row that opens something, one option of a list, a row that is on
+  or off.
+- `GroupField(top) { }`, `GroupBlock { }` and `FactLine(label, value, mono)`, same file as
+  `SettingsGroup`: a field in a group, a solid block of facts, one line of it.
+- `GroupRow(title, modifier, leading, supporting, trailing, ...)`, `RowIcon(icon)`,
+  `Modifier.groupRow()` and `GroupGap`, same file: what the rows above are made of, for a row none of
+  them covers.
+- `screenGutter()`, `rowInset()`, `iconButtonInset()`, `isCompactWidth()`, `isShortHeight()`, same
+  file: the margins and the two small-window checks. Never a literal 16 at a screen's edge or in a
+  row.
+- `Eased(visible, gap) { }` in `ui/component/Eased.kt`: whatever is only sometimes there. It shares a
+  plain `Column` with the row above it.
+- `DeviceRow(client, icon) { action }` with `DeviceTextAction(label, description, onClick)` or
+  `DeviceRemoveAction(description, onClick)` in it, and `EmptyRow(text)`, in
+  `ui/component/DeviceRow.kt`: a device with its action, and the line for a list with nobody on it.
+- `WarningBlock(meaning, text, title, shape)` with `BlockMeaning` in
+  `ui/component/WarningBlock.kt`: the colored box for what people must not miss.
+
 Forms and inputs:
 
 - `DsDropdown(label, selected, options, displayName, onSelect, ...)` in
   `ui/component/DsDropdown.kt`: any select field. Never hand-roll `ExposedDropdownMenuBox`.
-- `DsTextFieldDefaults.colors()` in `ui/component/DsTextFieldDefaults.kt`: every
-  `OutlinedTextField`.
-- `rememberClearFocus()`, which `DsDialog` uses, and `ClearFocusOnClickOutside`, the main
-  screen's root, in `ui/util/FocusUtils.kt`: drop the keyboard on an outside tap.
+- `ConnectedButtons(options, selected, label, onSelect, enabled)` in
+  `ui/component/ConnectedButtons.kt`: one of a few short words.
+- `MonoField(value, onValueChange, label, supporting, isError, ...)` in
+  `ui/component/MonoField.kt`: a value the engine reads as it is. `MonoFieldText` and
+  `errorIcon(isError)`, same file, are its text style and its error sign, for a field that has to be
+  built on `OutlinedTextField`.
+- `rememberClearFocus()` and `clearFocusKeyboardActions()` in `ui/util/FocusUtils.kt`: drop the
+  keyboard, from code and from its Done key. `MainActivity`, `DsDialog` and `DsBottomSheet` already
+  do it for a tap outside a field.
 
 Dialogs and sheets:
 
-- `DsDialog(onDismiss, modifier, footer) { }` in `ui/component/DsDialog.kt`: every dialog. Never
-  set a width, padding or scroll.
-- `DialogFooterRow(dismissLabel, confirmLabel, onDismiss, onConfirm, confirmEnabled)` in
-  `ui/component/DialogFooterRow.kt`: the two buttons in a dialog with a choice, in the `footer`
-  slot.
-- `DialogCloseButton(onClick, enabled)` in `ui/component/DialogCloseButton.kt`: the 36dp close
-  square in a header row, for content that closes from the top.
-- `LogActionRow(logs, isBlocking, onClear)` in `ui/component/LogActionRow.kt`: the Clear and
-  Copy row above a log console; `onClear = null` gives Copy alone.
-- `DeviceRow`, `DeviceSheet(title, onDismiss, content)`, `BlockedList`, `AllowedList`,
-  `BlockedDevicesSheet`, `AllowedDevicesSheet` and `rememberDeviceAction(reload)` in
-  `ui/component/DeviceList.kt`: a device with its action, the sheet they sit in, the two lists,
-  and running a change to them with the failure said out loud.
+- `DsDialog(onDismiss, footer) { }` in `ui/component/DsDialog.kt`: every dialog. Never set a width,
+  padding or scroll.
+- `DsBottomSheet(onDismiss, title, footer, subtitle, titleAction, fillFraction) { }` in
+  `ui/component/DsBottomSheet.kt`: every sheet. A button in `footer` or `titleAction` that ends it
+  goes through `SheetCloser.close`, so the sheet slides away first.
+- `DialogFooterRow(dismissLabel, confirmLabel, onDismiss, onConfirm, dismissEnabled,
+  confirmEnabled)` in `ui/component/DialogFooterRow.kt`: the two actions at the end of either, in the
+  `footer` slot.
+- `DialogCloseButton(onClick, enabled)` in `ui/component/DialogCloseButton.kt`: the cross beside a
+  title, for content that closes from the top.
+- `LogSheet(logs, subtitle, busy, onDismiss, onClear)` in `ui/component/LogSheet.kt`: the log of the
+  last start or stop. `TerminalConsole(logs, modifier)` in `ui/component/TerminalConsole.kt` is the
+  log view in it, and `modifier` has to bound its height.
+- `BlockedDevicesSheet` and `AllowedDevicesSheet` in `ui/component/SavedDevicesSheet.kt`: the two
+  saved lists, each with Add device. The lists and what is done to them belong to the caller.
 - `AddDeviceDialog` and `AllowOnlyDialog` in `ui/component/AddDeviceDialog.kt`: the MAC field
   that takes only hex digits, and who drops off when only allowed devices can join.
-- `Caption(text)` in `ui/component/Caption.kt`: a line of secondary text.
-- The Wi-Fi QR sheet, the devices sheet and the logs sheet are private to `ui/screen/MainScreen.kt`, the About
-  dialog and the language picker to `ui/screen/SettingsScreen.kt`. Do not import or copy them.
+- `QrSheet` in `ui/screen/QrSheet.kt` and `DevicesSheet` in `ui/screen/DevicesSheet.kt` belong to the
+  main screen, the About dialog and the language picker are private to
+  `ui/screen/SettingsScreen.kt`. Do not copy them.
 
-Bars, setup, feedback:
+Bars, buttons, setup, feedback:
 
-- `PrimaryActionBottomBar(label, icon, onClick, ...)` in
-  `ui/component/PrimaryActionBottomBar.kt`: the Start and Stop bar. The overload taking a
-  `content` slot is for a button that swaps its contents.
+- `DsTopBar(title, onBack, actions)` in `ui/component/DsTopBar.kt`: the top bar of a page.
+- `PrimaryActionBottomBar(onClick, containerColor, contentColor, ...) { }` in
+  `ui/component/PrimaryActionBottomBar.kt`: the one button at the foot of a page, with a `ButtonLabel`
+  in it. Its colours fade when a state changes them, as Start and Stop does.
+- `DsTonalButton(label, onClick, modifier, icon)` and `ButtonLabel(label, icon)` in
+  `ui/component/DsButton.kt`: the second-best action, and what stands inside any button.
+- `StatusIcon(icon, state)` with `ApState` in `ui/component/StatusIcon.kt`: the access point's icon,
+  which is its status. The word for the state stands beside it.
+- `LogButton(busy, unread, onClick)` in `ui/component/LogButton.kt`: opens the log, blinks while
+  there is something to watch, stays red until a failure was read.
 - `SetupPage`, `SetupFrame`, `SetupHero`, `SetupActionBar` in `ui/component/SetupHero.kt`:
   every screen of the setup flow, the welcome pager, the root check and the installer. See
-  DESIGN.md, "The setup flow".
-- `PullToRefreshWrapper(onRefresh) { }` in `ui/component/PullToRefreshWrapper.kt`: any pull to
-  refresh screen body.
-- `ToggleCard` in `ui/component/ToggleCard.kt`: a switch row in its own card, the main
-  screen's options. `SwitchItem` in `ui/component/SwitchItem.kt`: the flat switch row inside a
-  grouped surface, the Settings screen.
-- `StatusPill(label, color)` in `ui/component/StatusPill.kt`: any small status chip.
-  `SectionHeader(text)` in `ui/component/SectionHeader.kt`: a heading above a group of cards.
-- `CardContentPadding`, `CardHeaderHeight` in `ui/component/CardMetrics.kt`: any card with a
-  title-and-pill header, so the dividers line up.
-- `LoadingIndicator(size, color)` with `LoadingSize`, and `FullScreenLoading(message)`, in
-  `ui/util/LoadingIndicator.kt`: every spinner and every whole-screen loading state.
-- `TerminalConsole(logs, isProcessing, maxHeight)` and `ShimmerAnimation(enabled) { }` in
-  `ui/component/TerminalConsole.kt`: the scrolling log view and its frame.
+  DESIGN.md, "Setup flow".
+- `rememberPermissionRequest(permission, title, rationale, settingsIntent)` in
+  `ui/component/PermissionRequest.kt`: asking for an Android permission, with the reason after a no.
+  `rememberOperationNotificationGate()` there is the one before the hotspot is started or set to start
+  at boot, and nothing goes on without it.
+- `PullToRefreshWrapper(onRefresh, modifier) { }` in `ui/component/PullToRefreshWrapper.kt`: any pull
+  to refresh screen body.
+- `LoadingIndicator(size, modifier, color)` with `LoadingSize`, and `FullScreenLoading()`, in
+  `ui/util/LoadingIndicator.kt`: every sign of waiting, and the one of a whole page.
+  `withMinLoading { }` there keeps one up for `MIN_LOADING_MILLIS` at least.
+- `DsSnackbarHost(hostState)` in `ui/component/DsSnackbarHost.kt`: a page's snackbars. Over a sheet it
+  is a toast instead.
 
 Theme:
 
-- `VirtualAPTheme(darkTheme, dynamicColor, amoledMode, themePalette)` in `ui/theme/Theme.kt`:
-  the one theme root, applied in `MainActivity`.
+- `VirtualAPTheme(darkTheme, dynamicColor, amoledMode, themePalette, systemFont)` in
+  `ui/theme/Theme.kt`: the one theme root, applied in `MainActivity`.
 - `rememberThemeState()` and `ThemeState` in `ui/theme/ThemeStateHolder.kt`: the live theme
-  preferences.
+  preferences, `useSystemFont` included.
 - `ThemePalette` in `ui/theme/Color.kt`: adding an accent palette, here and nowhere else.
-  `Theme.kt` and `Color.kt` are the only files that name a colour literally.
-- `MaterialTheme.typography.*` and `JetBrainsMono` in `ui/theme/Type.kt`: all text styles,
-  and the mono font for log and code text.
-- `AnimationUtils` in `util/AnimationUtils.kt`: the tween specs. Never a literal `tween(300)`.
+  `warningContainer`, `onWarningContainer` and `warning` there are the amber that Material has no
+  role for.
+- `MaterialTheme.typography.*`, and `MonoMedium` and `MonoSmall` in `ui/theme/Type.kt`: all text
+  styles, the last two for what a machine wrote. The weight is part of the style.
+- `MaterialTheme.motionScheme`: every animation's timing. Never a literal `tween(300)`; the log
+  button's blink is the one exception, as the scheme has nothing that repeats.
 - `AccentColorPicker` and `ColorPaletteSwatch` in `ui/component/`: the palette picker.
-- There is no spacing or shape token object; the numbers live in DESIGN.md and are written as
-  literal dp.
+- There is no spacing or shape token object; the numbers live in DESIGN.md. Spacing is written as
+  literal dp, a shape comes from `MaterialTheme.shapes`.
 
 Navigation:
 
@@ -159,9 +198,11 @@ Shell, root and the backend:
 - `APManager.getStatus/start/stop/getInterfaces/getCaps/isInstalled` in `util/APManager.kt`:
   driving `virtualap`, and `getContainers`/`parseContainers`, which ask Droidspaces for its
   running containers directly. Never assemble one of these commands by hand.
-- `Hotspot.start(cfg)/stop()/refresh()`, `phase`, `status`, `actionLogs` in `util/Hotspot.kt`:
-  starting or stopping the AP from anywhere and reading the session state; also posts the
-  running notification and wakes the tile.
+- `Hotspot.start(cfg)/stop()/refresh()`, `phase`, `status`, `actionLogs`, `last` and
+  `markLogRead()` in `util/Hotspot.kt`: starting or stopping the AP from anywhere and reading the
+  session state; also posts the running notification and wakes the tile. `last` is the last start or
+  stop once it is over, whether it failed and whether that failure's log was opened, which
+  `markLogRead()` records.
 - `APConfig` with `isValid()`, `isValidIpv4`, `isValidDnsList`, `channelsForBand` in
   `util/APConfig.kt`: the saved hotspot config, the one start validation, and the address
   checks the fields share with it.
@@ -170,11 +211,13 @@ Shell, root and the backend:
 - `PreferencesManager` in `util/PreferencesManager.kt`: the app's own settings.
   `APManager.loadConfig/saveConfig`: the hotspot config, read and written whole in `ap.conf`.
   `Constants` in `util/Constants.kt`: every path and preference key.
-- `RootChecker.checkRootAccess(reprompt)` and `RootStatus` in `util/RootChecker.kt`;
+- `RootChecker.checkRootAccess(reprompt)`, `restartApp(context)` after a no, and `RootStatus` in `util/RootChecker.kt`;
   `VirtualAPInstaller.deviceArch/bundledPayloadVersion/payloadUpdateAvailable/install` in
   `util/VirtualAPInstaller.kt`; `ModuleInstaller.install` in `util/ModuleInstaller.kt`, the boot
   module; `QrCodeGenerator.wifiPayload/encode` in
   `util/QrCodeGenerator.kt`, the only zxing caller.
+- `Context.openUrl(url)`, `copyText(label, text)` and `copyLog(lines)` in `util/ContextUtils.kt`: a
+  link that leaves the app, the clipboard, and the whole log on it with a toast.
 - `HotspotTileService`, `HotspotStopReceiver` and `HotspotBootReceiver`: the Quick Settings
   toggle, the notification's Stop action, and the word of the boot module and the engine's
   monitor that the hotspot started or changed.
