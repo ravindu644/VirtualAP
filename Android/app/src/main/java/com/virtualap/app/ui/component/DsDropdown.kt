@@ -28,13 +28,14 @@ fun <T> DsDropdown(
     // Which options are a machine's words, like an interface, and not the app's
     mono: (T) -> Boolean = { false }
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    // A form that locks closes the menu, and it stays closed when the form unlocks
+    var expanded by remember(enabled) { mutableStateOf(false) }
     // The menu fades out after a pick, and moving the check during that fade shifts two rows
     // at once. The open menu shows the selection it opened with, the field shows the new one.
     var menuSelected by remember { mutableStateOf(selected) }
 
     ExposedDropdownMenuBox(
-        expanded = expanded && enabled,
+        expanded = expanded,
         onExpandedChange = {
             if (!enabled) return@ExposedDropdownMenuBox
             if (it) menuSelected = selected
