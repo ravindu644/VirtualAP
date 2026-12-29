@@ -94,11 +94,12 @@ class APViewModel(application: Application) : AndroidViewModel(application) {
         APManager.getAllowOnly()?.let { allowOnly = it }
     }
 
-    suspend fun updateStartAtBoot(enabled: Boolean): Boolean {
+    /** In this scope, not the caller's: leaving Settings meanwhile would write the file and not show it. */
+    suspend fun updateStartAtBoot(enabled: Boolean): Boolean = viewModelScope.async {
         val written = VirtualAPInstaller.setBootMode(enabled)
         if (written) startAtBoot = enabled
-        return written
-    }
+        written
+    }.await()
 
     /** Re-fetch status, interfaces and containers in parallel and suspend until
      *  they all land (so a pull-to-refresh spinner reflects real work). Root
