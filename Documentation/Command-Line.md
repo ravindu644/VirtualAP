@@ -169,7 +169,7 @@ One `key=value` per line. The first four are always there:
 
 While the hotspot runs, `width` (the MHz the radio really uses) and `security` (`open`, `wpa2`,
 `wpa2wpa3` or `wpa3`) follow, then the running hotspot's own record: `ssid`, `band`, `channel`,
-`gateway` and `started` (when it came up) in both modes; `upstream` (what `-o` asked for),
+`gateway` and `started` (when it came up, in UTC on Android) in both modes; `upstream` (what `-o` asked for),
 `upstream_iface` (the interface in use, empty while there is none), `upstream_table` (its routing
 table, `0` while there is none) and `dns_servers` in routed mode; `container` and `gw_mac` in
 managed mode. With no hotspot, the output ends with the configured `gateway`.
