@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!-- The app's main screen with the hotspot running, rebuilt for the README hero, so that it needs no
+     phone with an OpenWrt container and a second one joined to it. Written in dp: a 1080x2340 phone at
+     360 dpi is 480x1040 at 2.25 px to the dp. The layout comes from StatusGroup.kt, ConfigForm.kt,
+     SettingsGroup.kt and StatusIcon.kt, the type from Type.kt, the words from strings.xml, the colours
+     from Broccoli in Color.kt, and the icons are the same Material ones as inline paths. It was matched
+     against a real capture. The values are examples. The hero cuts it off in the Channel field, so the
+     Stop button below that is not drawn. -->
+<html lang="en"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:'Google Sans Flex';font-weight:400;src:url('../../Android/app/src/main/res/font/google_sans_flex_regular.ttf')}
+@font-face{font-family:'Google Sans Flex';font-weight:500;src:url('../../Android/app/src/main/res/font/google_sans_flex_medium.ttf')}
+@font-face{font-family:'Google Sans Flex';font-weight:600;src:url('../../Android/app/src/main/res/font/google_sans_flex_semibold.ttf')}
+@font-face{font-family:'JetBrains Mono';src:url('../../Android/app/src/main/res/font/jetbrains_mono_regular.ttf')}
+:root{--background:#0F1511;--surfaceContainer:#1C211C;--onSurface:#DFE4DD;--onSurfaceVariant:#C0C9BF;
+  --primary:#95D5A8;--onPrimary:#00391D;--secondaryContainer:#384B3D;--onSecondaryContainer:#D1E8D4;
+  /* GroupGap is 2dp, but Compose lays out whole pixels, so at this density it is 5 px and not 4.5 */
+  --gap:calc(5px / 2.25)}
+*{margin:0;box-sizing:border-box}
+body{width:480px;height:1040px;overflow:hidden;background:var(--background);color:var(--onSurface);font:400 14px/20px 'Google Sans Flex',sans-serif;
+  /* Compose rounds each letter's width to the pixel, which comes out a little narrower */
+  letter-spacing:-.13px}
+svg{display:block;width:24px;height:24px;fill:currentColor}
+/* The status bar is the phone's and not the app's, so only its height is exact: 96 px */
+.status{height:42.667px;padding:14px 32px 0;display:flex;justify-content:space-between;font-size:16px;line-height:28px;font-weight:600}
+.status span{display:flex;align-items:center;gap:3px;height:28px}
+.status svg{width:17px;height:17px}
+.status b{margin-left:4px;width:30px;height:16px;border-radius:8px;background:var(--onSurface);color:var(--background);font-size:11px;line-height:16px;text-align:center}
+.bar{height:64px;margin-bottom:8px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;font-size:22px;font-weight:500}
+.bar svg{color:var(--onSurfaceVariant)}
+.group{margin:0 16px 12px;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;gap:var(--gap)}
+.group>*{border-radius:4px;background:var(--surfaceContainer)}
+.row{height:72px;padding:12px 16px;display:flex;align-items:center;gap:16px;color:var(--onSurfaceVariant)}
+.row i{width:40px;height:40px;display:grid;place-items:center}
+.row .on{border-radius:12px;background:var(--primary);color:var(--onPrimary)}
+.row p{flex:1}
+.row b{display:block;font-size:16px;line-height:24px;font-weight:500;color:var(--onSurface)}
+/* Icon buttons are 48 wide, so 24 between their icons */
+.row svg+svg{margin-left:8px}
+.facts{padding:16px;display:grid;gap:8px}
+.facts p{display:flex;justify-content:space-between;color:var(--onSurfaceVariant)}
+.facts b{font-weight:500;color:var(--onSurface)}
+.facts .mono{font-family:'JetBrains Mono';font-weight:400;letter-spacing:0}
+.label{margin:0 32px;padding:8px 0;font-weight:600;color:var(--primary)}
+.hint{margin:0 32px 12px;color:var(--onSurfaceVariant)}
+/* A field that cannot be changed while the hotspot runs: Material's 38% and 12% of onSurface */
+.form{padding:12px 16px 16px;display:grid;gap:12px}
+.field{position:relative;margin-top:8px;height:56px;padding:0 15px;display:flex;align-items:center;justify-content:space-between;border:1px solid color-mix(in srgb,var(--onSurface) 12%,transparent);border-radius:16px;font-size:16px;color:color-mix(in srgb,var(--onSurface) 38%,transparent)}
+.field small{position:absolute;left:11px;top:-9px;padding:0 4px;font-size:12px;line-height:16px;background:var(--surfaceContainer)}
+.field svg{margin-right:-4px}
+.field .eye{color:var(--onSurfaceVariant)}
+.field u{display:flex;gap:2px;text-decoration:none}
+.field u::before{content:'••••••••'}
+.band{font-size:12px;line-height:16px;color:color-mix(in srgb,var(--onSurface) 38%,transparent)}
+.band p{margin:8px 0 8px 4px}
+.band div{display:flex;gap:var(--gap);font-size:14px;line-height:48px;font-weight:500;text-align:center}
+.band span{flex:1;border-radius:24px 8px 8px 24px;background:color-mix(in srgb,var(--secondaryContainer) 38%,transparent);color:color-mix(in srgb,var(--onSecondaryContainer) 38%,transparent)}
+.band span+span{border-radius:24px;background:color-mix(in srgb,var(--primary) 38%,transparent);color:var(--onPrimary)}
+</style></head><body>
+<div class="status"><span>12:00</span><span><svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg><svg viewBox="0 0 24 24"><path d="M17 4h3v16h-3zM5 14h3v6H5zm6-5h3v11h-3z"/></svg><b>100</b></span></div>
+<div class="bar">VirtualAP<svg viewBox="0 0 24 24"><path d="M19.43 12.98c0.04 -0.32 0.07 -0.64 0.07 -0.98c0 -0.34 -0.03 -0.66 -0.07 -0.98l2.11 -1.65c0.19 -0.15 0.24 -0.42 0.12 -0.64l-2 -3.46c-0.09 -0.16 -0.26 -0.25 -0.44 -0.25c-0.06 0 -0.12 0.01 -0.17 0.03l-2.49 1c-0.52 -0.4 -1.08 -0.73 -1.69 -0.98l-0.38 -2.65C14.46 2.18 14.25 2 14 2h-4c-0.25 0 -0.46 0.18 -0.49 0.42l-0.38 2.65c-0.61 0.25 -1.17 0.59 -1.69 0.98l-2.49 -1c-0.06 -0.02 -0.12 -0.03 -0.18 -0.03c-0.17 0 -0.34 0.09 -0.43 0.25l-2 3.46c-0.13 0.22 -0.07 0.49 0.12 0.64l2.11 1.65c-0.04 0.32 -0.07 0.65 -0.07 0.98c0 0.33 0.03 0.66 0.07 0.98l-2.11 1.65c-0.19 0.15 -0.24 0.42 -0.12 0.64l2 3.46c0.09 0.16 0.26 0.25 0.44 0.25c0.06 0 0.12 -0.01 0.17 -0.03l2.49 -1c0.52 0.4 1.08 0.73 1.69 0.98l0.38 2.65c0.03 0.24 0.24 0.42 0.49 0.42h4c0.25 0 0.46 -0.18 0.49 -0.42l0.38 -2.65c0.61 -0.25 1.17 -0.59 1.69 -0.98l2.49 1c0.06 0.02 0.12 0.03 0.18 0.03c0.17 0 0.34 -0.09 0.43 -0.25l2 -3.46c0.12 -0.22 0.07 -0.49 -0.12 -0.64l-2.11 -1.65zM17.45 11.27c0.04 0.31 0.05 0.52 0.05 0.73c0 0.21 -0.02 0.43 -0.05 0.73l-0.14 1.13l0.89 0.7l1.08 0.84l-0.7 1.21l-1.27 -0.51l-1.04 -0.42l-0.9 0.68c-0.43 0.32 -0.84 0.56 -1.25 0.73l-1.06 0.43l-0.16 1.13l-0.2 1.35h-1.4l-0.19 -1.35l-0.16 -1.13l-1.06 -0.43c-0.43 -0.18 -0.83 -0.41 -1.23 -0.71l-0.91 -0.7l-1.06 0.43l-1.27 0.51l-0.7 -1.21l1.08 -0.84l0.89 -0.7l-0.14 -1.13c-0.03 -0.31 -0.05 -0.54 -0.05 -0.74s0.02 -0.43 0.05 -0.73l0.14 -1.13l-0.89 -0.7l-1.08 -0.84l0.7 -1.21l1.27 0.51l1.04 0.42l0.9 -0.68c0.43 -0.32 0.84 -0.56 1.25 -0.73l1.06 -0.43l0.16 -1.13l0.2 -1.35h1.39l0.19 1.35l0.16 1.13l1.06 0.43c0.43 0.18 0.83 0.41 1.23 0.71l0.91 0.7l1.06 -0.43l1.27 -0.51l0.7 1.21l-1.07 0.85l-0.89 0.7l0.14 1.13zM12 8c-2.21 0 -4 1.79 -4 4s1.79 4 4 4s4 -1.79 4 -4s-1.79 -4 -4 -4zM12 14c-1.1 0 -2 -0.9 -2 -2s0.9 -2 2 -2s2 0.9 2 2s-0.9 2 -2 2z"/></svg></div>
+<div class="group">
+ <div class="row"><i class="on"><svg viewBox="0 0 24 24"><path d="M12,11c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM18,13c0,-3.31 -2.69,-6 -6,-6s-6,2.69 -6,6c0,2.22 1.21,4.15 3,5.19l1,-1.74c-1.19,-0.7 -2,-1.97 -2,-3.45 0,-2.21 1.79,-4 4,-4s4,1.79 4,4c0,1.48 -0.81,2.75 -2,3.45l1,1.74c1.79,-1.04 3,-2.97 3,-5.19zM12,3C6.48,3 2,7.48 2,13c0,3.7 2.01,6.92 4.99,8.65l1,-1.73C5.61,18.53 4,15.96 4,13c0,-4.42 3.58,-8 8,-8s8,3.58 8,8c0,2.96 -1.61,5.53 -4,6.92l1,1.73c2.99,-1.73 5,-4.95 5,-8.65 0,-5.52 -4.48,-10 -10,-10z"/></svg></i><p><b>Pocket Router</b>Running for 2 h 14 min</p><svg viewBox="0 0 24 24"><path d="M15 21h-2v-2h2V21zM13 14h-2v5h2V14zM21 12h-2v4h2V12zM19 10h-2v2h2V10zM7 12H5v2h2V12zM5 10H3v2h2V10zM12 5h2V3h-2V5zM4.5 4.5v3h3v-3H4.5zM9 9H3V3h6V9zM4.5 16.5v3h3v-3H4.5zM9 21H3v-6h6V21zM16.5 4.5v3h3v-3H16.5zM21 9h-6V3h6V9zM19 19v-3l-4 0v2h2v3h4v-2H19zM17 12l-4 0v2h4V12zM13 10H7v2h2v2h2v-2h2V10zM14 9V7h-2V5h-2v4L14 9zM6.75 5.25h-1.5v1.5h1.5V5.25zM6.75 17.25h-1.5v1.5h1.5V17.25zM18.75 5.25h-1.5v1.5h1.5V5.25z"/></svg><svg viewBox="0 0 24 24"><path d="M19 5v14H5V5H19M19 3H5C3.9 3 3 3.9 3 5v14c0 1.1 0.9 2 2 2h14c1.1 0 2 -0.9 2 -2V5C21 3.9 20.1 3 19 3L19 3zM14 17H7v-2h7V17zM17 13H7v-2h10V13zM17 9H7V7h10V9z"/></svg></div>
+ <div class="row"><i><svg viewBox="0 0 24 24"><path d="M4 6h18L22 4L4 4c-1.1 0 -2 0.9 -2 2v11L0 17v3h14v-3L4 17L4 6zM23 8h-6c-0.55 0 -1 0.45 -1 1v10c0 0.55 0.45 1 1 1h6c0.55 0 1 -0.45 1 -1L24 9c0 -0.55 -0.45 -1 -1 -1zM22 17h-4v-7h4v7z"/></svg></i><p><b>Devices</b>3 connected</p><svg viewBox="0 0 24 24"><path d="M8.59 16.59L13.17 12L8.59 7.41L10 6l6 6l-6 6l-1.41 -1.41z"/></svg></div>
+ <div class="facts"><p>Upstream<b>Managed by OpenWrt</b></p><p>Band<b>5 GHz, channel 36, 80 MHz</b></p><p>Security<b>WPA2-Personal</b></p><p>Gateway<b class="mono">192.168.42.1</b></p><p>DNS<b>OpenWrt</b></p></div>
+</div>
+<div class="label">Access point</div>
+<p class="hint">Stop the access point to change these.</p>
+<div class="group">
+ <div class="form">
+  <div class="field"><small>Network name (SSID)</small>Pocket Router</div>
+  <div class="field"><small>Security</small>WPA2-Personal<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg></div>
+  <div class="field"><small>Password</small><u></u><svg class="eye" viewBox="0 0 24 24"><path d="M12 6c3.79 0 7.17 2.13 8.82 5.5C19.17 14.87 15.79 17 12 17s-7.17 -2.13 -8.82 -5.5C4.83 8.13 8.21 6 12 6m0 -2C7 4 2.73 7.11 1 11.5C2.73 15.89 7 19 12 19s9.27 -3.11 11 -7.5C21.27 7.11 17 4 12 4zM12 9c1.38 0 2.5 1.12 2.5 2.5S13.38 14 12 14s-2.5 -1.12 -2.5 -2.5S10.62 9 12 9m0 -2c-2.48 0 -4.5 2.02 -4.5 4.5S9.52 16 12 16s4.5 -2.02 4.5 -4.5S14.48 7 12 7z"/></svg></div>
+ </div>
+ <div class="form">
+  <div class="band"><p>Band</p><div><span>2.4 GHz</span><span>5 GHz</span></div></div>
+  <div class="field"><small>Channel</small>Auto<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg></div>
+ </div>
+</div>
+</body></html>

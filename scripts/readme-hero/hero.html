@@ -1,39 +1,44 @@
 <!DOCTYPE html>
-<!-- The README hero, rendered by readme_hero.py -->
-<html><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=block">
+<!-- The README hero, rendered by readme_hero.py. Drawn as Droidspaces' hero is: the app's own font,
+     its default palette in dark (Broccoli, Color.kt), and the same phone -->
+<html lang="en"><head><meta charset="utf-8">
 <style>
+@font-face{font-family:'Google Sans Flex';font-weight:400;src:url('../../Android/app/src/main/res/font/google_sans_flex_regular.ttf')}
+@font-face{font-family:'Google Sans Flex';font-weight:500;src:url('../../Android/app/src/main/res/font/google_sans_flex_medium.ttf')}
+@font-face{font-family:'Google Sans Flex';font-weight:600;src:url('../../Android/app/src/main/res/font/google_sans_flex_semibold.ttf')}
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{width:1920px;height:1080px;overflow:hidden;background:#0F1511;font-family:'IBM Plex Sans',sans-serif;color:#DFE4DD}
-.left{position:absolute;left:120px;top:120px;width:900px}
-h1{font-size:112px;line-height:1.0;font-weight:600;letter-spacing:-3px}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#0F1511;font-family:'Google Sans Flex',sans-serif;color:#DFE4DD}
+body>*{position:absolute}
+.copy{left:120px;top:151px;width:820px}
+h1{font-size:120px;line-height:1.043;font-weight:600}
 h1 em{font-style:normal;color:#95D5A8}
-p{width:800px;margin-top:52px;font-size:37px;line-height:1.36;color:#C0C9BF;opacity:.85;font-weight:400}
-.pills{margin-top:48px;display:flex;flex-wrap:wrap;gap:16px;width:800px}
-.pill{font-size:29px;font-weight:500;padding:16px 28px;border-radius:999px;border:2px solid rgba(65,73,66,.9);background:#1C211D}
-.pill.on{background:#95D5A8;color:#00391D;border-color:#95D5A8}
-.brand{position:absolute;left:120px;bottom:62px;display:flex;align-items:center;gap:22px;font-size:38px;font-weight:600}
-.brand span{font-weight:400;color:#C0C9BF;opacity:.75;margin-left:14px;font-size:34px}
-.blob{position:absolute;right:-160px;top:40px;width:1060px;height:1160px;background:#1C2E22;border-radius:46% 54% 40% 60% / 38% 42% 58% 62%}
-.flower{position:absolute;left:955px;top:770px;width:190px;height:190px;z-index:0}
-.win{z-index:1;position:absolute;left:1015px;top:120px;width:760px;border-radius:22px;overflow:hidden;border:2px solid #2F3830;background:#262626;box-shadow:none}
-.bar{position:relative;height:46px;background:#1C211D;display:flex;align-items:center;gap:10px;padding:0 20px;font-size:20px;color:#C0C9BF}
-.dot{width:13px;height:13px;border-radius:50%;background:#414942}
-.url{position:absolute;left:50%;transform:translateX(-50%);background:#0F1511;border-radius:999px;padding:5px 18px;font-size:19px;opacity:.85}
-.win img{display:block;width:760px}
-.phone{z-index:2;position:absolute;left:1350px;top:300px;width:470px;padding:16px;background:#0A0F0B;border-radius:64px;border:3px solid #353B36}
-.phone img{display:block;width:100%;border-radius:50px}
-/* The camera, as on Droidspaces' release poster, on the line of the status bar's clock */
-.hole{position:absolute;left:50%;top:30px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#05070a}
+.sub{margin-top:45px;text-wrap:balance;font-size:40px;line-height:1.24;color:#C0C9BF}
+.pills{margin-top:51px;display:flex;flex-wrap:wrap;gap:16px}
+.pills span{display:flex;align-items:center;height:74px;padding:0 30px;border-radius:13px;background:#1C211C;font-size:30px;font-weight:500}
+.pills span:first-child{background:#95D5A8;color:#00391D}
+.brand{left:120px;bottom:71px;display:flex;align-items:center;gap:21px;font-size:43px;line-height:51px;font-weight:600}
+.brand svg{width:56px;fill:#95D5A8}
+.brand small{margin-left:11px;font-size:33px;font-weight:400;color:#C0C9BF}
+.window,.phone{corner-shape:squircle;background:#353B36;box-shadow:0 64px 144px rgba(0,0,0,.55)}
+/* Its right edge stays behind the phone, and it runs off the foot of the picture as the phone does */
+.window{left:980px;top:200px;width:840px;height:960px;padding:8px;border-radius:40px}
+.window div{height:100%;corner-shape:squircle;overflow:hidden;border-radius:32px;background:#222}
+.window p{height:64px;background:#1C211C;padding-left:32px;font-size:24px;line-height:64px;color:#C0C9BF}
+/* At this width the phone's edge falls after the IPv4 addresses, not through them */
+.window img{display:block;width:884px}
+.phone{left:1356px;top:126px;width:520px;height:1106px;padding:9px;border-radius:40px}
+.phone div{height:100%;overflow:hidden;border-radius:32px;corner-shape:squircle}
+/* screen.html is 480 wide, the phone's inside 502 */
+iframe{display:block;border:0;width:480px;height:1040px;scale:1.04583;transform-origin:0 0}
+/* The camera, on the line of the status bar's clock */
+.hole{position:absolute;left:50%;top:23px;width:25px;height:25px;margin-left:-12.5px;border-radius:50%;background:#0A0F0B}
 </style></head><body>
-<div class="blob"></div>
-<svg class="flower" viewBox="0 0 100 100" style="background:none"><g fill="#A3CDDA"><circle cx="80.0" cy="50.0" r="18"/><circle cx="73.0" cy="69.3" r="18"/><circle cx="55.2" cy="79.5" r="18"/><circle cx="35.0" cy="76.0" r="18"/><circle cx="21.8" cy="60.3" r="18"/><circle cx="21.8" cy="39.7" r="18"/><circle cx="35.0" cy="24.0" r="18"/><circle cx="55.2" cy="20.5" r="18"/><circle cx="73.0" cy="30.7" r="18"/><circle cx="50" cy="50" r="34"/></g></svg>
-<div class="win"><div class="bar"><i class="dot" style="background:#FF5F57"></i><i class="dot" style="background:#FEBC2E"></i><i class="dot" style="background:#28C840"></i><span class="url">192.168.42.1/cgi-bin/luci</span></div><img src="../../Documentation/resources/openwrt/02-luci-interfaces.png"></div>
-<div class="phone"><img src="../../Documentation/resources/gallery/01-main.png"><div class="hole"></div></div>
-<div class="left">
+<div class="window"><div><p>192.168.42.1/cgi-bin/luci</p><img src="../../Documentation/resources/openwrt/02-luci-interfaces.png" alt=""></div></div>
+<div class="phone"><div><iframe src="screen.html"></iframe></div><i class="hole"></i></div>
+<div class="copy">
 <h1>Your phone,<br>a <em>real</em> router.</h1>
-<p>VirtualAP turns your phone's Wi-Fi into an access point and hands it to OpenWrt, running in Droidspaces on the phone's own kernel.</p>
-<div class="pills"><div class="pill on">OpenWrt and LuCI</div><div class="pill">Firewall</div><div class="pill">Port forwards</div><div class="pill">AdGuard Home</div><div class="pill">Pi-hole</div><div class="pill">Shares your VPN</div></div>
+<p class="sub">VirtualAP turns your phone's <span style="white-space:nowrap">Wi-Fi</span> into an access point and hands it to OpenWrt, running in Droidspaces on the phone's own kernel.</p>
+<div class="pills"><span>OpenWrt and LuCI</span><span>Firewall</span><span>Port forwards</span><span>AdGuard Home</span><span>Pi-hole</span><span>Shares your VPN</span></div>
 </div>
-<div class="brand"><svg width="58" height="58" viewBox="0 0 24 24"><path fill="#95D5A8" d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>VirtualAP<span>github.com/ravindu644/VirtualAP</span></div>
+<div class="brand"><svg viewBox="0 32 235.4 171"><path d="M235.383 111.604H0v91.087h235.383V111.604zM125.649 175.904h-15.916v-37.512h15.916V175.904zM164.52 175.904h-15.915v-37.512h15.915V175.904zM203.391 175.904h-15.915v-37.512h15.915V175.904zM117.691 67.783c16.371 0 31.761 6.375 43.337 17.95l-14.143 14.143c-7.798 -7.798 -18.166 -12.093 -29.194 -12.093s-21.396 4.295 -29.194 12.093L74.354 85.733C85.93 74.158 101.321 67.783 117.691 67.783zM171.7 75.063c-14.425 -14.427 -33.606 -22.371 -54.009 -22.371c-20.402 0 -39.583 7.944 -54.008 22.371L49.541 60.92c18.203 -18.203 42.406 -28.229 68.15 -28.229c25.746 0 49.949 10.025 68.151 28.229L171.7 75.063z"/></svg>VirtualAP<small>github.com/ravindu644/VirtualAP</small></div>
 </body></html>

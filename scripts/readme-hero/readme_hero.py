@@ -5,9 +5,10 @@ Render the README hero.
     python3 scripts/readme-hero/readme_hero.py
 
 Writes Documentation/resources/readme/hero.png (1920x1080). hero.html holds the words and the
-layout. The phone and the LuCI window are the docs' own 01-main.png and 02-luci-interfaces.png, so
-run it again after scripts/screenshots/ has taken either. Needs Chromium or Chrome on PATH (or
-CHROME_BIN) and a network connection for Google Fonts.
+layout, screen.html draws the app's main screen on the phone, so it needs no capture: change it by
+hand when that screen changes. The LuCI window is the docs' own 02-luci-interfaces.png, so run it
+again after scripts/screenshots/luci.py has taken that. Needs Chromium or Chrome on PATH (or
+CHROME_BIN). The fonts are the app's own, from res/font.
 """
 
 import os

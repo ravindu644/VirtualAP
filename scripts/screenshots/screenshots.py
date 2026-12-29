@@ -18,8 +18,8 @@ covered, and the QR code is replaced with noise: blurring it would still let a g
 checked against it. Look at the pictures before committing them all the same.
 
 Writes Documentation/resources/gallery. Needs adb with root on the phone, Chromium or Chrome on
-PATH (or CHROME_BIN), and a network connection for Google Fonts. Run readme_hero.py afterwards,
-the README hero shows 01-main.png.
+PATH (or CHROME_BIN), and a network connection for Google Fonts. The README hero does
+not use these: scripts/readme-hero/screen.html draws the main screen for it.
 """
 
 import argparse
