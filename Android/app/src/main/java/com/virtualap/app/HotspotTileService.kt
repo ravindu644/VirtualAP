@@ -30,17 +30,23 @@ class HotspotTileService : TileService() {
 
     override fun onClick() {
         if (Hotspot.phase != Hotspot.Phase.IDLE) return
-        if (Hotspot.status.running) {
-            Hotspot.stop()
-            render()
-            return
-        }
-        // The app asks for what is missing. A tile has no window to ask in.
-        if (!PreferencesManager.rootAvailable || VirtualAPInstaller.payloadUpdateAvailable(this) || !mayNotify()) {
-            openApp()
-            return
-        }
         Hotspot.scope.launch {
+            // In a fresh process the tap comes before the first status does. A running hotspot
+            // looks stopped then, and starting it again would drop every client.
+            if (PreferencesManager.rootAvailable && !Hotspot.synced) {
+                Hotspot.refresh()
+                if (Hotspot.phase != Hotspot.Phase.IDLE) return@launch
+            }
+            if (Hotspot.status.running) {
+                Hotspot.stop()
+                render()
+                return@launch
+            }
+            // The app asks for what is missing. A tile has no window to ask in.
+            if (!PreferencesManager.rootAvailable || VirtualAPInstaller.payloadUpdateAvailable(this@HotspotTileService) || !mayNotify()) {
+                openApp()
+                return@launch
+            }
             val cfg = APManager.loadConfig()
             if (cfg?.isValid() != true) {
                 Toast.makeText(this@HotspotTileService, R.string.tile_configure_first, Toast.LENGTH_LONG).show()

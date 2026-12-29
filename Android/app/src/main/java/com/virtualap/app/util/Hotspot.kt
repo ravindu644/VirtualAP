@@ -51,7 +51,8 @@ object Hotspot {
     private val logger = BackendLogger { level, msg -> actionLogs.add(level to msg) }
     // The default status is a guess until the first refresh lands, so that
     // first result always fans out even when it happens to equal the default.
-    private var synced = false
+    var synced = false
+        private set
 
     private const val CHANNEL = "hotspot"
     private const val NOTIFICATION_ID = 1
