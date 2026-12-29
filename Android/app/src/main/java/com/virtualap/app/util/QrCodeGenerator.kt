@@ -37,10 +37,13 @@ object QrCodeGenerator {
 
     /** Encode [content] into a square black-on-white QR [ImageBitmap] of [sizePx]. */
     fun encode(content: String, sizePx: Int): ImageBitmap {
-        val hints = mapOf(
-            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
-            EncodeHintType.MARGIN to 1
-        )
+        val hints = buildMap<EncodeHintType, Any> {
+            put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M)
+            put(EncodeHintType.MARGIN, 1)
+            // ZXing writes Latin-1 unless told, and a "?" for all it lacks. Only then, as the hint
+            // puts a marker in the code that a plain name does not need.
+            if (!Charsets.ISO_8859_1.newEncoder().canEncode(content)) put(EncodeHintType.CHARACTER_SET, "UTF-8")
+        }
         val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
         val w = matrix.width
         val h = matrix.height
