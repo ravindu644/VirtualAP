@@ -18,8 +18,8 @@ covered, and the QR code is replaced with noise: blurring it would still let a g
 checked against it. Look at the pictures before committing them all the same.
 
 Writes Documentation/resources/gallery. Needs adb with root on the phone, Chromium or Chrome on
-PATH (or CHROME_BIN), and a network connection for Google Fonts. The README hero does
-not use these: scripts/readme-hero/screen.html draws the main screen for it.
+PATH (or CHROME_BIN). The clock's font is the app's own, from res/font. The README hero does not
+use these: scripts/readme-hero/screen.html draws the main screen for it.
 """
 
 import argparse
@@ -37,6 +37,7 @@ from collections import namedtuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+FONT = os.path.join(ROOT, "Android/app/src/main/res/font/google_sans_flex_semibold.ttf")
 GALLERY = os.path.join(ROOT, "Documentation/resources/gallery")
 STRINGS = os.path.join(ROOT, "Android/app/src/main/res/values/strings.xml")
 PKG = "com.virtualap.app"
@@ -233,26 +234,29 @@ def covers(screen, phone):
     return boxes, code
 
 
-# The bar is the one on Droidspaces' release poster, in the app's dp. The clock, the signal and the
-# battery are drawn, the colour behind them is the capture's own, which a sheet's scrim dims.
+# The bar is the one on Droidspaces' release poster, in the app's dp. The clock is drawn, and so are
+# Android 16's own wifi, signal and battery (AOSP SettingsLib and SystemUI, Apache 2.0). The colour
+# behind them is the capture's own, which a sheet's scrim dims.
 # shortcut: light text, so dark theme captures only. Pick by the sampled colour to take light ones.
 FRAME = """<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@700&display=block" rel="stylesheet">
-<link href="https://fonts.googleapis.com/icon?family=Material+Icons&display=block" rel="stylesheet">
 <style>
+@font-face{font-family:'Google Sans Flex';font-weight:600;src:url('file://{{font}}')}
 body{margin:0;overflow:hidden;position:relative;width:{{width}}px;height:{{height}}px}
 img{display:block}
 .box{position:absolute;background:#000}
 canvas{position:absolute;image-rendering:pixelated}
 .status{position:absolute;left:0;top:0;width:{{width_dp}}px;height:42px;transform:scale({{dp}});transform-origin:0 0;
-  display:flex;align-items:center;justify-content:space-between;padding:12px 22px 0 31px;box-sizing:border-box;
-  font:700 16.5px Roboto,sans-serif;letter-spacing:.2px;color:#DFE4DD}
-.status .r{display:flex;align-items:center;gap:3px}
-.status i{font:normal 19px/1 'Material Icons';font-feature-settings:'liga';letter-spacing:normal}
-.batt{margin-left:5px;width:30px;height:16px;border-radius:6px;background:#DFE4DD;font-size:11.5px;display:flex;align-items:center;justify-content:center}
+  display:flex;align-items:center;justify-content:space-between;padding:12px 31px 0;box-sizing:border-box;
+  font:600 16px 'Google Sans Flex',sans-serif;color:#DFE4DD}
+.status svg{width:77.84px;fill:#DFE4DD}
 </style></head><body>
 <img id="shot" src="data:image/png;base64,{{shot}}">
-<div class="status"><span>12:00</span><span class="r"><i>wifi</i><i>signal_cellular_alt</i><span class="batt">100</span></span></div>
+<div class="status"><span>12:00</span><svg viewBox="0 0 66.71 13">
+ <path transform="translate(0 .5)" d="M12.659,7.45C13.199,6.91 13.149,6.01 12.479,5.64C11.179,4.92 9.689,4.51 8.109,4.51C6.529,4.51 5.029,4.92 3.739,5.64C3.069,6.01 3.019,6.91 3.559,7.45C3.999,7.89 4.699,7.94 5.259,7.66C6.119,7.24 7.089,7 8.109,7C9.129,7 10.099,7.24 10.959,7.66C11.519,7.94 12.219,7.89 12.659,7.45Z M15.85,4.26C16.36,3.75 16.34,2.91 15.76,2.49C13.61,0.93 10.97,0 8.11,0C5.25,0 2.61,0.92 0.46,2.49C-0.12,2.91 -0.14,3.75 0.37,4.26C0.84,4.73 1.59,4.75 2.13,4.37C3.83,3.19 5.89,2.5 8.11,2.5C10.33,2.5 12.39,3.19 14.09,4.37C14.63,4.75 15.38,4.73 15.85,4.26Z M8.109,12C8.938,12 9.609,11.328 9.609,10.5C9.609,9.672 8.938,9 8.109,9C7.281,9 6.609,9.672 6.609,10.5C6.609,11.328 7.281,12 8.109,12Z"/>
+ <path transform="translate(20.21 .5)" d="M1.249,7C1.939,7 2.499,7.56 2.499,8.25L2.499,10.75C2.499,11.44 1.939,12 1.249,12C0.559,12 -0.001,11.44 -0.001,10.75L-0.001,8.25C-0.001,7.56 0.559,7 1.249,7Z M5.749,4.5C6.439,4.5 6.999,5.06 6.999,5.75L6.999,10.75C6.999,11.44 6.439,12 5.749,12C5.059,12 4.499,11.44 4.499,10.75L4.499,5.75C4.499,5.06 5.059,4.5 5.749,4.5Z M10.249,2C10.939,2 11.499,2.56 11.499,3.25L11.499,10.75C11.499,11.44 10.939,12 10.249,12C9.559,12 8.999,11.44 8.999,10.75L8.999,3.25C8.999,2.56 9.559,2 10.249,2Z M14.749,0C15.439,0 15.999,0.56 15.999,1.25L15.999,10.75C15.999,11.44 15.439,12 14.749,12C14.059,12 13.499,11.44 13.499,10.75L13.499,1.25C13.499,0.56 14.059,0 14.749,0Z"/>
+ <path transform="translate(40.21)" d="M4,0H20A4,4 0 0 1 24,4V9A4,4 0 0 1 20,13H4A4,4 0 0 1 0,9V4A4,4 0 0 1 4,0Z"/>
+ <path transform="translate(65.21 3.49)" d="M0.3333,-0.0037L0,-0.0037L0,6.0234L0.3333,6.0234C0.9777,6.0234 1.5,5.5011 1.5,4.8567L1.5,1.163C1.5,0.5187 0.9777,-0.0037 0.3333,-0.0037Z"/>
+</svg></div>
 {{boxes}}
 <script>
 const shot = document.getElementById('shot');
@@ -262,7 +266,6 @@ shot.decode().then(() => {
   // A canvas is 300x150 unless told otherwise, enough for a pixel left of the clock
   const back = `rgb(${c.getImageData(20, 60, 1, 1).data.slice(0, 3).join()})`;
   document.querySelector('.status').style.background = back;
-  document.querySelector('.batt').style.color = back;
 });
 const code = document.getElementById('code');
 if (code) {
@@ -287,7 +290,7 @@ def frame(raw, png, phone, boxes=(), code=None):
                  f'style="left:{x:.0f}px;top:{y:.0f}px;width:{side:.0f}px;height:{side:.0f}px"></canvas>')
     page = FRAME
     for k, v in {"width": phone.width, "height": phone.height, "dp": phone.dp, "width_dp": phone.width / phone.dp,
-                 "boxes": html, "shot": base64.b64encode(raw).decode()}.items():
+                 "font": FONT, "boxes": html, "shot": base64.b64encode(raw).decode()}.items():
         page = page.replace("{{" + k + "}}", str(v))
     with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as f:
         f.write(page)
